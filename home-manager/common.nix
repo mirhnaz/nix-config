@@ -75,6 +75,8 @@
       # loses to ~/.nix-profile/bin on PATH anyway; `herdr update` can't
       # self-update a store path, so versions move with flake.lock.
       herdr
+      # Analytical SQL over CSV/Parquet/JSON. CLI settings: ~/.duckdbrc below.
+      duckdb
 
       #other utils
       #yt-dlp
@@ -87,6 +89,17 @@
       # (macos/Brewfile).
       fastfetch
     ];
+
+  # DuckDB CLI startup file (dot commands + SQL, run on every `duckdb` launch).
+  # HM has no programs.duckdb module, so the rc is written directly.
+  # Extensions (httpfs, json, parquet, ...) still autoload on first use into
+  # ~/.duckdb/extensions; the nixpkgs build is an upstream release tag, so the
+  # signed extension downloads match.
+  home.file.".duckdbrc".text = ''
+    .timer on
+    .maxrows 200
+    .nullvalue NULL
+  '';
 
   home.sessionVariables = {
     FONTCONFIG_FILE = "${pkgs.fontconfig.out}/etc/fonts/fonts.conf";
