@@ -14,9 +14,7 @@
 # Ghostty's (blue/cyan/black/white are all different), so it wouldn't match.
 #
 # macOS only (imported by home-mac.nix), app included. On Omarchy, Omarchy owns
-# ~/.config/kitty/kitty.conf (its font, text-size and glass tools `sed -i` it,
-# and it includes the current Omarchy theme, as Ghostty does there), so it is
-# tracked by bin/omarchy-sync instead.
+# ~/.config/kitty/kitty.conf directly.
 
 let
   # Repeatable Ghostty keys (font-family, ...) come through as lists; the

@@ -7,6 +7,7 @@
 {
   imports = [
     ../common.nix
+    ../ghostty.nix # macOS: Homebrew app, HM-managed config
     ../kitty.nix # macOS: font + colours mirrored from ghostty.nix
   ];
 

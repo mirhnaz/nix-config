@@ -133,11 +133,10 @@ notes below.
 ## Omarchy setup
 
 [Omarchy](https://omarchy.org/) (Arch + Hyprland) runs standalone Home Manager
-on top of the distro, but Omarchy owns and rewrites most of its dotfiles
-(`~/.bashrc`, `~/.config/hypr/`, waybar, alacritty, btop), so setup differs
-from the generic [Home Manager](#home-manager-standalone) flow: Home Manager
-only manages fish, git, starship, Ghostty's config and CLI packages, and
-Omarchy's own customisations are copied in with `omarchy-sync`.
+on top of the distro, while Omarchy owns its desktop and terminal dotfiles
+(`~/.bashrc`, `~/.config/hypr/`, `~/.config/omarchy/`, Ghostty, Kitty, foot,
+alacritty, btop) so all desktop settings can be changed directly through
+Omarchy's UI. Home Manager manages fish, git, starship, and CLI packages.
 
 1. **Install Omarchy** and set the hostname to match the flake output (or add a
    new `mir@<host>` entry to `flake.nix` and a `home-manager/hosts/` file):
@@ -188,29 +187,9 @@ Omarchy's own customisations are copied in with `omarchy-sync`.
    [Shell shortcuts](#shell-shortcuts-fish--bash).
 
 7. **Apps come from the distro, not Nix** (Nix-built GUI apps need nixGL on a
-   foreign distro). Home Manager only writes Ghostty's config; install the app
-   with Omarchy's package helper, which is a no-op if it's already there:
+   foreign distro). Install GUI apps with `omarchy pkg add` / Omarchy's menu.
 
-   ```sh
-   omarchy pkg add ghostty
-   ```
-
-   On Omarchy, Ghostty follows the active Omarchy theme rather than
-   `ghosttyTheme` in `ghostty.nix`.
-
-8. **Apply the Omarchy customisations** tracked in `omarchy/` (Hyprland Lua
-   config, shell settings, the `mir.indicators` bar widget). `monitors.lua` is
-   tracked too, but it holds this PC's displays; adjust it on other machines.
-
-   ```sh
-   omarchy-sync push                        # repo -> ~/.config, originals kept as *.orig
-   hyprctl reload && omarchy restart shell
-   ```
-
-   See [Omarchy desktop config](#omarchy-desktop-config-hyprland--shell) for
-   the day-to-day `diff` / `pull` workflow.
-
-9. **Optional: SSH access from the Mac** for remote edits and rollouts:
+8. **Optional: SSH access from the Mac** for remote edits and rollouts:
 
    ```sh
    omarchy pkg add openssh
@@ -221,14 +200,11 @@ Omarchy's own customisations are copied in with `omarchy-sync`.
 
 Things to avoid afterwards:
 
-- **Omarchy's text-size slider** (`omarchy display text size`) edits
-  `~/.config/ghostty/config` in place, replacing Home Manager's symlink, and
-  the next switch fails with "would be clobbered". Move the file aside (or
-  switch with `-b backup`) and switch again.
 - **Letting Home Manager manage files Omarchy owns** (`~/.bashrc`, hypr,
-  waybar, alacritty, btop): Omarchy's theme switching rewrites them, which
-  breaks against read-only store symlinks. That's why btop is configured only
-  in `home-mac.nix` and `home-omarchy.nix` doesn't install any GUI packages.
+  omarchy shell, ghostty, kitty, foot, alacritty, btop): Omarchy's UI rewrites
+  them, which breaks against read-only store symlinks. That's why Ghostty,
+  Kitty, and btop are configured only in `home-mac.nix` and `home-omarchy.nix`
+  doesn't install any GUI packages.
 - **Over non-interactive SSH** (`ssh host 'cmd'`), Omarchy's `.bashrc` returns
   before the Home Manager line, so aliases and `NH_FLAKE` aren't set. Use
   `ssh host 'bash -lc "nh home switch ~/dev/nix-config"'` with an explicit
@@ -323,80 +299,13 @@ On macOS, a new fish shell warns when the Mac has drifted from
 `macos/Brewfile` (checked at most once a day); fix it with
 `brew bundle install --file=macos/Brewfile`.
 
-### Omarchy desktop config (Hyprland + shell)
-
-Omarchy's own user config — `~/.config/hypr/*.lua`, `hyprsunset.conf`,
-`xdph.conf`, `~/.config/kitty/kitty.conf`, `~/.config/omarchy/shell.json`, `shell.toml` and the cloned
-`mir.indicators` and `mir.switch-user` bar widgets — is kept in git as plain copies under `omarchy/`.
-Home Manager does not manage these files and they are never symlinked:
-Omarchy's shell saves `shell.json` atomically and its migrations move new
-files over the Lua config, either of which would replace a symlink with a
-regular file. `monitors.lua` is included but holds one machine's outputs and
-scale, so check it before pushing to a machine with different displays.
-
-`bin/omarchy-sync` (on `PATH` via Home Manager) copies in either direction:
-
-```sh
-omarchy-sync diff   # what differs between ~/.config and omarchy/
-omarchy-sync pull   # ~/.config -> omarchy/, then commit
-omarchy-sync push   # omarchy/ -> ~/.config (overwritten files kept as *.orig)
-hyprctl reload && omarchy restart shell   # after a push
-```
-
-Day to day: edit the live files in `~/.config`, then `pull` and commit. A new
-fish shell on Omarchy warns when the live files and the repo differ. On a
-fresh Omarchy machine, run the first Home Manager switch, then `omarchy-sync
-push`.
-
-### ScrollOverview plugin
-
-The tracked `hyprland.lua` loads
-`~/.local/share/hyprland-scroll-overview/scrolloverview.so`, and `bindings.lua`
-binds **Super+Ctrl+G** to toggle the overview across monitors. These are captured
-from the working live configuration and travel through `omarchy-sync`.
-
-The compiled plugin is not committed or built with Nix. The known-working
-source/Hyprland pair is recorded in
-[`omarchy/system/scrolloverview/pins.json`](omarchy/system/scrolloverview/pins.json).
-The source is [yayuuu/hyprland-scroll-overview](https://github.com/yayuuu/hyprland-scroll-overview),
-at `07a944e4d16f11d2d9be6ce10bea74a6f1e5f2ae` for Hyprland 0.56.2 commit
-`efb50993780079460b0cbed1363e2166a2de1d9f`.
-
-On a new installation, build the plugin **before** pushing the Lua config:
-
-```sh
-omarchy-scrolloverview-setup
-# Before the repo's bin directory is on PATH:
-bash ~/dev/nix-config/bin/omarchy-scrolloverview-setup
-omarchy-sync push
-```
-
-The helper checks native build tools, pkg-config dependencies and the exact
-Hyprland header commit, builds the pinned source in a temporary directory using
-upstream's Makefile, and installs the shared library with a backup. It reuses
-the existing source checkout as a cache when available. It does not invoke
-sudo, load/unload plugins, or reload the compositor. Native dependencies come
-from Arch: `base-devel`, `git`, `pkgconf` and the development headers named by
-upstream's Makefile; missing pkg-config dependencies are reported before a build.
-
-To check the current installation without changing it:
-
-```sh
-omarchy-scrolloverview-setup --check
-```
-
-After a Hyprland upgrade, review plugin compatibility and update both revisions
-in `pins.json` before rebuilding. The helper refuses mismatched headers rather
-than building the old plugin against a new compositor. It checks installed
-headers, not the running compositor; if the package was updated mid-session,
-the running and installed versions may differ. Do not load a rebuilt plugin
-into an incompatible running session. The current working setup needs no rebuild.
-
 ### Omarchy family user switching
 
 The working `mir`/`ayaan` setup is tracked in
-[`omarchy/system/family-switch`](omarchy/system/family-switch). It uses Omarchy's
-existing UWSM desktop command and the upstream
+[`omarchy/system/family-switch`](omarchy/system/family-switch), alongside the
+custom bar widgets in `omarchy/omarchy/plugins/mir.switch-user` and
+`omarchy/omarchy/plugins/mir.indicators`. It uses Omarchy's existing UWSM
+desktop command and the upstream
 [omarchy-multi-user](https://github.com/drodol/omarchy-multi-user) bar widget,
 with a local helper that avoids SDDM's failing second-greeter path.
 
@@ -428,17 +337,15 @@ and a password. Account creation, administrator permissions, user provisioning,
 and SDDM's boot-autologin configuration remain separate. The old custom SDDM
 Family theme is not required by this workaround and is not installed here.
 
-`omarchy-sync` tracks mir's widget and bar config. The explicit setup command
-generates Ayaan's widget from that tracked widget; do not copy his entire home
-or manage it through mir's Home Manager configuration. The former
-`~/dev/omarchy-multi-user` working directory is no longer needed to reproduce
-the switching customisation.
+The explicit setup command installs `mir.switch-user` and generates Ayaan's
+widget from it; do not copy his entire home or manage it through mir's Home
+Manager configuration.
 
 Validation without changing live sessions:
 
 ```sh
 python3 omarchy/system/family-switch/check-switching.py
-shellcheck bin/omarchy-family-setup bin/omarchy-sync omarchy/system/family-switch/*.sh \
+shellcheck bin/omarchy-family-setup omarchy/system/family-switch/*.sh \
   omarchy/system/family-switch/omarchy-family-switch omarchy/system/family-switch/ayaan-tty3.bash
 /usr/local/bin/omarchy-family-switch --check  # from mir's desktop terminal, no sudo
 ```

@@ -7,7 +7,6 @@
 
 {
   imports = [
-    ./ghostty.nix
     ./pele.nix # Mermaid-to-SVG command for agents; uses the host's Node
     ./aliases.nix # shared shell shortcuts (fish + Omarchy bash)
   ];
@@ -34,7 +33,7 @@
       nerd-fonts.zed-mono
       nerd-fonts.symbols-only
       nerd-fonts.jetbrains-mono
-      nerd-fonts.blex-mono # IBM Plex Mono (ghostty.nix)
+      nerd-fonts.blex-mono # IBM Plex Mono
 
       # lang utils
       ripgrep
