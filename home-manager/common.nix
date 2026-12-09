@@ -13,7 +13,6 @@
     ./kitty.nix # macOS: font + colours mirrored from ghostty.nix
     ./pele.nix # Mermaid-to-SVG command for agents; uses the host's Node
     ./aliases.nix # shared shell shortcuts (fish + Omarchy bash)
-    ./claude.nix # direnv + personal Claude Code account per directory
   ];
 
   home.packages =
@@ -50,6 +49,7 @@
       ripgrep
       fd
       pandoc
+      texliveSmall # provides pdflatex (and common pandoc LaTeX packages)
       shellcheck
       nixfmt # `nix fmt` uses the flake's nixfmt-tree; this is for editors/CLI
 
@@ -75,8 +75,6 @@
       # loses to ~/.nix-profile/bin on PATH anyway; `herdr update` can't
       # self-update a store path, so versions move with flake.lock.
       herdr
-      # Analytical SQL over CSV/Parquet/JSON. CLI settings: ~/.duckdbrc below.
-      duckdb
 
       #other utils
       #yt-dlp
@@ -89,17 +87,6 @@
       # (macos/Brewfile).
       fastfetch
     ];
-
-  # DuckDB CLI startup file (dot commands + SQL, run on every `duckdb` launch).
-  # HM has no programs.duckdb module, so the rc is written directly.
-  # Extensions (httpfs, json, parquet, ...) still autoload on first use into
-  # ~/.duckdb/extensions; the nixpkgs build is an upstream release tag, so the
-  # signed extension downloads match.
-  home.file.".duckdbrc".text = ''
-    .timer on
-    .maxrows 200
-    .nullvalue NULL
-  '';
 
   home.sessionVariables = {
     FONTCONFIG_FILE = "${pkgs.fontconfig.out}/etc/fonts/fonts.conf";
@@ -267,15 +254,10 @@
     };
   };
 
-  # direnv is enabled in claude.nix; this old block is kept as reference.
-  # # Configure direnv
-  # programs.direnv = {
-  #   enable = true;
-  #   package = pkgs.direnv.overrideAttrs (old: {
-  #     doCheck = false;
-  #     doInstallCheck = false;
-  #   });
-  # };
+  programs.direnv = {
+    enable = true; # fish hook comes from HM; Omarchy bash via hm/bashrc.sh
+    nix-direnv.enable = true;
+  };
 
   programs.fish = {
     enable = true;

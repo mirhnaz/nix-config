@@ -12,5 +12,7 @@ brew "tesseract-lang"
 cask "ghostty"
 # System info fetch (the `ff` fish abbr); nix build pulls a 1.3 GiB apple-sdk on macOS
 brew "fastfetch"
+# Analytical SQL CLI; nixpkgs lags upstream (Linux hosts still use the nix build)
+brew "duckdb"
 uv "huggingface-hub[cli]"
 uv "mlx-whisper"
