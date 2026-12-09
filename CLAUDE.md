@@ -45,7 +45,7 @@ The whole repo is `nixfmt`-formatted and CI fails on drift. Run `nix fmt` from t
 
 ### Flake outputs (`flake.nix`)
 
-- `homeConfigurations."<user>@<host>"` — standalone Home Manager. Modules: `./home-manager/hosts/home-<host>.nix`. Two entries: `mir@mir-omarchy-pc` and `nazishhussainmir@kfin-mbp-mac` (the Mac; `home-mac.nix`, username/home dir passed via `extraSpecialArgs`).
+- `homeConfigurations."<user>@<host>"` — standalone Home Manager. Modules: `./home-manager/hosts/home-<host>.nix`. Two entries: `mir@mir-omarchy-pc` and `nazishhussainmir@kfin-mbp-mac` (`home-mac.nix`).
 
 Each passes `inputs` via `extraSpecialArgs` so modules can reference flake inputs.
 
@@ -55,22 +55,19 @@ When adding a new host, both an entry in `flake.nix` *and* the corresponding hos
 
 Layered imports — each host file picks its layers:
 
-- `common.nix` — the **universal super-import**, shared by *every* home config (macOS and Linux): packages, shell (fish; the zsh block is commented out, kept as an off switch), git, starship (single shared prompt config, see the Omarchy section), nh (with weekly `nh clean user` via `programs.nh.clean`), fonts, and on macOS a fish greeting that warns when the Mac drifts from `macos/Brewfile`. Anything meant for all machines lives here or is imported from here (e.g. `ghostty.nix`).
-- `aliases.nix` — **all shell shortcuts.** `home.shellAliases` (plain aliases, HM fans them out to fish and to bash/zsh if ever enabled) + `programs.fish.shellAbbrs`, and a generated POSIX copy at `~/.config/hm/aliases.sh` for shells HM doesn't manage (Omarchy's bash). Edit shortcuts here, nowhere else.
-- `hosts/home-<host>.nix` — **every** host file sets `home.username` and `home.homeDirectory` (the mac file gets them via `extraSpecialArgs` from `flake.nix`; `home.stateVersion` is shared in `common.nix`), picks which layers to import, adds host-specific packages and program configs (e.g. `home-mac.nix` imports only `common.nix` and adds btop and macOS Ghostty bits; `home-omarchy.nix` imports only `common.nix` and leaves alone what Omarchy owns).
+- `common.nix` — the **universal super-import**, shared by *every* home config (macOS and Linux): packages, shell (fish), git, starship (single shared prompt config, see the Omarchy section), nh (with weekly `nh clean user` via `programs.nh.clean` on macOS; disabled on Omarchy where `systemd.user.enable = false` keeps HM out of Arch's user systemd), and fonts. Anything meant for all machines lives here or is imported from here (e.g. `ghostty.nix`).
+- `aliases.nix` — **all shell shortcuts.** `home.shellAliases` (plain aliases, HM fans them out to fish and to bash/zsh if ever enabled) + `programs.fish.shellAbbrs`, and on Linux a generated POSIX copy at `~/.config/hm/aliases.sh` for shells HM doesn't manage (Omarchy's bash). Edit shortcuts here, nowhere else.
+- `hosts/home-<host>.nix` — **every** host file sets `home.username` and `home.homeDirectory` (`home.stateVersion` is shared in `common.nix`), picks which layers to import, adds host-specific packages and program configs (e.g. `home-mac.nix` imports `common.nix` + `kitty.nix` and adds btop and the Brewfile-drift `fish_greeting`; `home-omarchy.nix` imports only `common.nix` and leaves alone what Omarchy owns).
 
 When adding a new program: prefer `home-manager/common.nix` if it should run everywhere (guard platform-specific bits with `isDarwin`/`isLinux`), or the host file if it's truly per-machine. macOS-specific bits go in `home-manager/hosts/home-mac.nix`.
 
 ### Ghostty (`home-manager/ghostty.nix`)
 
-Shared Ghostty config, imported by every host via `common.nix`: theme (a `ghosttyTheme` let-binding at the top, with theme-conditional selection-color fixes), font (`BlexMono Nerd Font`, i.e. IBM Plex Mono, from `nerd-fonts.blex-mono` in `common.nix`), split settings, macOS icon, and all keybinds. **Every** Ghostty setting belongs here so hosts stay identical. Changing `ghosttyTheme` re-themes every machine. Per-host differences stay in host files:
-
-- **macOS**: the app comes from Homebrew (the nix ghostty package is Linux-only) → `package = null`. `macos-*` settings and keybinds also live in `ghostty.nix` (accepted everywhere, no-ops off macOS) — don't add Ghostty settings to host files.
-- **Omarchy**: `package = null` **and** `systemd.enable = false` (the HM module's systemd unit requires a package); install the app from the distro (`sudo pacman -S ghostty` on Omarchy).
+Shared Ghostty config, imported by every host via `common.nix`: theme (default `"Doom One"`), font (`BlexMono Nerd Font`, i.e. IBM Plex Mono, from `nerd-fonts.blex-mono` in `common.nix`), split settings, and macOS icon. **Every** Ghostty setting belongs here so hosts stay identical. Both hosts install the app natively (Homebrew on macOS, pacman on Omarchy), so `ghostty.nix` sets `package = lib.mkDefault null` and `systemd.enable = false` so HM only writes `~/.config/ghostty/config`.
 
 ### Kitty (`home-manager/kitty.nix`)
 
-macOS only (imported via `common.nix`, guarded by `isDarwin`). Font family, size, `minimum-contrast` and colours are read from `programs.ghostty.settings`, so kitty follows `ghosttyTheme` and the Ghostty font automatically — don't set them in `kitty.nix`. Colours are converted at build time from Ghostty's own theme file (the `ghostty-themes` tarball pinned there, matching nixpkgs' ghostty `deps.nix`); kitty-themes' same-named themes have different palettes. The app itself comes from nixpkgs (not Homebrew, unlike Ghostty) and is copied to `~/Applications/Home Manager Apps` by `targets.darwin.copyApps` in `home-mac.nix` (copies, not `linkApps` symlinks, so Spotlight finds it). On Omarchy, Omarchy owns `~/.config/kitty/kitty.conf` (font/text-size/glass tools `sed -i` it; it includes the Omarchy theme), so it is tracked by `omarchy-sync` instead.
+macOS only (imported by `home-mac.nix`). Font family, size, `minimum-contrast` and colours are read from `programs.ghostty.settings`, so kitty follows the Ghostty theme and font automatically — don't set them in `kitty.nix`. Colours are converted at build time from Ghostty's own theme file (the `ghostty-themes` tarball pinned there, matching nixpkgs' ghostty `deps.nix`); kitty-themes' same-named themes have different palettes. The app itself comes from nixpkgs (not Homebrew, unlike Ghostty) and is copied to `~/Applications/Home Manager Apps` by `targets.darwin.copyApps` in `home-mac.nix` (copies, not `linkApps` symlinks, so Spotlight finds it). On Omarchy, Omarchy owns `~/.config/kitty/kitty.conf` (font/text-size/glass tools `sed -i` it; it includes the Omarchy theme), so it is tracked by `omarchy-sync` instead.
 
 ### Helper scripts (`bin/`)
 

@@ -1,8 +1,5 @@
 {
-  config,
-  lib,
   pkgs,
-  inputs,
   ...
 }:
 
@@ -16,6 +13,12 @@
 
   home.username = "mir";
   home.homeDirectory = "/home/mir";
+
+  # Keep Home Manager out of Arch/Omarchy's systemd --user manager (which owns
+  # the UWSM/Hyprland session): otherwise every `nh home switch` runs Nixpkgs'
+  # sd-switch / systemctl --user daemon-reload against the host's systemd. Run
+  # `nh clean user --keep 5 --keep-since 14d` manually on Omarchy instead.
+  systemd.user.enable = false;
 
   # btop is deliberately not configured here (it's in home-mac.nix only):
   # Omarchy's theme system owns ~/.config/btop, and an HM store symlink would
@@ -54,20 +57,17 @@
   # Hostname colour in the SSH prompt marker (see common.nix).
   programs.starship.settings.hostname.style = "purple bold";
 
-  # Ghostty config comes from ../ghostty.nix, but as with alacritty the
-  # nix-built GUI app would need nixGL here — `sudo pacman -S ghostty`
-  # instead; HM only writes ~/.config/ghostty/config.
-  programs.ghostty.package = null;
-  programs.ghostty.systemd.enable = false;
+  # Ghostty config comes from ../ghostty.nix (`package = null` there; install
+  # the app with `sudo pacman -S ghostty`).
   # Two points below Ghostty's Linux default (12), for this machine's
   # 32" 4K monitor.
   # Don't use Omarchy's text-size slider: it `sed -i`s this file (as
   # px * 9/12 pt), replacing the HM symlink so the next switch fails.
   programs.ghostty.settings.font-size = 10;
   # Follow Omarchy's theme (as its shipped ghostty config does) instead of
-  # ghosttyTheme: Omarchy's theme switcher rewrites this file and reloads
-  # Ghostty. An empty `theme =` resets it to Ghostty's default, so no
-  # ghosttyTheme colours leak through (null would print `theme = null`).
+  # ghostty.nix's default theme: Omarchy's theme switcher rewrites this file
+  # and reloads Ghostty. An empty `theme =` resets it to Ghostty's default, so
+  # no default theme colours leak through (null would print `theme = null`).
   programs.ghostty.settings.theme = "";
   programs.ghostty.settings.config-file = ''?"~/.local/state/omarchy/current/theme/ghostty.conf"'';
 

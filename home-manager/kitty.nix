@@ -6,17 +6,17 @@
 }:
 
 # Kitty mirrors Ghostty: font, size and colours are read from
-# programs.ghostty.settings (ghostty.nix + host overrides), so changing
-# `ghosttyTheme` or the Ghostty font re-themes kitty too. Don't set them here.
+# programs.ghostty.settings (ghostty.nix + host overrides), so changing the
+# Ghostty theme or font re-themes kitty too. Don't set them here.
 #
 # The colours come from Ghostty's own theme file, converted to kitty syntax at
 # build time. kitty-themes has a "Doom_One" too, but its palette differs from
 # Ghostty's (blue/cyan/black/white are all different), so it wouldn't match.
 #
-# macOS only, app included. On Omarchy, Omarchy owns ~/.config/kitty/kitty.conf
-# (its font, text-size and glass tools `sed -i` it, and it includes the current
-# Omarchy theme, as Ghostty does there), so it is tracked by bin/omarchy-sync
-# instead.
+# macOS only (imported by home-mac.nix), app included. On Omarchy, Omarchy owns
+# ~/.config/kitty/kitty.conf (its font, text-size and glass tools `sed -i` it,
+# and it includes the current Omarchy theme, as Ghostty does there), so it is
+# tracked by bin/omarchy-sync instead.
 
 let
   # Repeatable Ghostty keys (font-family, ...) come through as lists; the
@@ -62,12 +62,8 @@ let
         ' "$theme" > $out
       '';
 
-  # Colour overrides set in ghostty.nix (e.g. the Hacktober selection fix).
-  colorOverrides = lib.mapAttrs' (g: k: lib.nameValuePair k ghostty.${g}) (
-    lib.filterAttrs (g: _: ghostty ? ${g}) colorKeys
-  );
 in
-lib.mkIf pkgs.stdenv.hostPlatform.isDarwin {
+{
   programs.kitty = {
     enable = true;
     # The app comes from nixpkgs (the default package): the `kitty` CLI goes on
@@ -86,7 +82,6 @@ lib.mkIf pkgs.stdenv.hostPlatform.isDarwin {
     settings = {
       # Ghostty's minimum-contrast (a WCAG contrast ratio).
       text_fg_override_threshold = "${toString ghostty.minimum-contrast} ratio";
-    }
-    // colorOverrides;
+    };
   };
 }

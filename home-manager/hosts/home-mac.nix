@@ -1,21 +1,17 @@
 {
-  config,
   pkgs,
-  lib,
   inputs,
-  username,
-  homeDirectory,
   ...
 }:
 
 {
-
   imports = [
     ../common.nix
+    ../kitty.nix # macOS: font + colours mirrored from ghostty.nix
   ];
 
-  home.username = username;
-  home.homeDirectory = homeDirectory;
+  home.username = "nazishhussainmir";
+  home.homeDirectory = "/Users/nazishhussainmir";
 
   # Remove this pin once the newer Atuin passes its macOS integration tests.
   programs.atuin.package =
@@ -29,10 +25,29 @@
     };
   };
 
-  # Ghostty is installed via Homebrew on macOS (the Nix package is Linux-only);
-  # package = null means HM only writes ~/.config/ghostty/config. All settings
-  # and keybinds live in ../ghostty.nix so every host gets the same config.
-  programs.ghostty.package = null;
+  # Warn at shell start when the Mac has drifted from macos/Brewfile (a missing
+  # brew formula silently breaks things like the `ff` abbr, since fastfetch
+  # comes from Homebrew here). `brew bundle check` costs ~0.3s, so it runs at
+  # most once a day — or every shell while drift is known, so the notice keeps
+  # showing until it is fixed.
+  programs.fish.functions.fish_greeting = ''
+    command -q brew; or return
+    set -l brewfile $NIX_HOME/macos/Brewfile
+    set -l stamp $HOME/.cache/hm/brewfile-check
+    if not test -f $stamp; or test "$(cat $stamp)" = drift; or test -z "$(find $stamp -mmin -1440)"
+      mkdir -p (dirname $stamp)
+      if HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_ENV_HINTS=1 brew bundle check --file=$brewfile >/dev/null 2>&1
+        echo ok > $stamp
+      else
+        echo drift > $stamp
+      end
+    end
+    if test "$(cat $stamp)" = drift
+      set_color yellow
+      echo "Homebrew drift — run: brew bundle install --file=$brewfile"
+      set_color normal
+    end
+  '';
 
   # GUI apps from home.packages (kitty, see ../kitty.nix) are *copied* to
   # ~/Applications/Home Manager Apps rather than symlinked (the pre-25.11

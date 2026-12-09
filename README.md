@@ -277,9 +277,11 @@ hand from the Actions tab. One-time repo setting: Settings → Actions → Gener
 
 ### Garbage collection
 
-`nh clean user --keep 5 --keep-since 14d` runs weekly on every host
-(`programs.nh.clean` in `home-manager/common.nix`: a systemd user timer on
-Linux, a launchd agent on macOS). Manually:
+`nh clean user --keep 5 --keep-since 14d` runs weekly on macOS via a launchd
+agent (`programs.nh.clean` in `home-manager/common.nix`). On Omarchy, Home
+Manager's user systemd manager is disabled (`systemd.user.enable = false` in
+`home-manager/hosts/home-omarchy.nix`) so switches don't run `sd-switch`
+against Arch's `systemd --user`; run garbage collection manually there:
 
 ```sh
 nh clean user    # Clean user profiles
