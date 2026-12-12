@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+# Copy the Omarchy customisations saved by omarchy-snapshot back into ~/.config.
+set -euo pipefail
+
+execute=false
+case "${1:-}" in
+  -h | --help)
+    cat <<'HELP'
+Usage: omarchy-restore [--execute]
+
+Copy the paths in omarchy/snapshot.list from the repo back into ~/.config,
+reinstall the git themes recorded in omarchy/state.txt, then re-apply the
+saved theme and font and reload Hyprland. Every file it would overwrite is
+first moved to ~/.config/omarchy-restore-backup-<timestamp>/.
+
+Dry run by default: lists what would change. Pass --execute to apply.
+Run after Omarchy's first boot on a fresh install. Does not need sudo; system
+extras (omarchy-family-setup) are separate.
+HELP
+    exit 0
+    ;;
+  --execute) execute=true ;;
+  '') ;;
+  *) echo 'Usage: omarchy-restore [--execute]' >&2; exit 1 ;;
+esac
+
+repo_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+saved="$repo_dir/omarchy"
+cfg="${XDG_CONFIG_HOME:-$HOME/.config}"
+backup="$cfg/omarchy-restore-backup-$(date +%Y%m%d-%H%M%S)"
+
+run() {
+  if $execute; then "$@"; else printf 'would run:'; printf ' %q' "$@"; echo; fi
+}
+
+# Back up then copy each listed file; directories are merged file by file so
+# anything new Omarchy installed alongside them is kept.
+restore_file() {
+  local rel=$1
+  if [[ -e $cfg/$rel ]] && cmp -s "$saved/$rel" "$cfg/$rel"; then return; fi
+  echo "restore: ~/.config/$rel"
+  $execute || return 0
+  if [[ -e $cfg/$rel || -L $cfg/$rel ]]; then
+    mkdir -p "$(dirname "$backup/$rel")"
+    mv "$cfg/$rel" "$backup/$rel"
+  fi
+  mkdir -p "$(dirname "$cfg/$rel")"
+  cp -p "$saved/$rel" "$cfg/$rel"
+}
+
+while IFS= read -r path; do
+  [[ -z $path || $path == \#* ]] && continue
+  if [[ -d $saved/$path ]]; then
+    while IFS= read -r -d '' file; do
+      restore_file "${file#"$saved"/}"
+    done < <(find "$saved/$path" -type f -print0)
+  elif [[ -f $saved/$path ]]; then
+    restore_file "$path"
+  else
+    echo "skip (not in snapshot): $path" >&2
+  fi
+done <"$saved/snapshot.list"
+
+theme='' font=''
+if [[ -f $saved/state.txt ]]; then
+  while IFS='=' read -r key value; do
+    case "$key" in
+      theme) theme=$value ;;
+      font) font=$value ;;
+      git-theme)
+        read -r name url _commit <<<"$value"
+        if [[ ! -d $cfg/omarchy/themes/$name ]]; then
+          run omarchy theme install "$url"
+        fi
+        ;;
+    esac
+  done <"$saved/state.txt"
+fi
+[[ -n $font && $font != "$(omarchy font current 2>/dev/null)" ]] && run omarchy font set "$font"
+[[ -n $theme && $theme != "$(omarchy theme current 2>/dev/null)" ]] && run omarchy theme set "$theme"
+
+if $execute; then
+  hyprctl reload >/dev/null 2>&1 && hyprctl configerrors || true
+  [[ -d $backup ]] && echo "Replaced files saved in $backup"
+  echo "Done. Restart Chrome (pkill chrome) so it reads the restored flags."
+else
+  echo "Dry run. Re-run with --execute to apply."
+fi

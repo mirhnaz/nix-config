@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Copy this host's Omarchy customisations from ~/.config into the repo.
+set -euo pipefail
+
+case "${1:-}" in
+  -h | --help)
+    cat <<'HELP'
+Usage: omarchy-snapshot
+
+Copy the paths listed in omarchy/snapshot.list from ~/.config into the repo
+(mirrored under omarchy/), and record the current theme, font and git-installed
+themes in omarchy/state.txt. Only writes inside the repo; review with git diff
+and commit yourself. Restore on a fresh install with omarchy-restore.
+HELP
+    exit 0
+    ;;
+  '') ;;
+  *) echo 'Usage: omarchy-snapshot [--help]' >&2; exit 1 ;;
+esac
+
+repo_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+dest="$repo_dir/omarchy"
+src="${XDG_CONFIG_HOME:-$HOME/.config}"
+
+while IFS= read -r path; do
+  [[ -z $path || $path == \#* ]] && continue
+  if [[ -d $src/$path ]]; then
+    mkdir -p "$dest/$path"
+    rsync -a --delete --exclude '*.sample' --exclude '*.bak*' "$src/$path/" "$dest/$path/"
+  elif [[ -f $src/$path ]]; then
+    mkdir -p "$(dirname "$dest/$path")"
+    cp -p "$src/$path" "$dest/$path"
+  else
+    echo "skip (missing): ~/.config/$path" >&2
+  fi
+done <"$dest/snapshot.list"
+
+# Themes cloned from git are recorded by URL and commit, not copied.
+{
+  echo "# Written by bin/omarchy-snapshot; read by bin/omarchy-restore."
+  echo "theme=$(omarchy theme current)"
+  echo "font=$(omarchy font current)"
+  for dir in "$src"/omarchy/themes/*/; do
+    [[ -d $dir/.git && -f $dir/colors.toml ]] || continue  # real Omarchy themes only
+    url=$(git -C "$dir" remote get-url origin 2>/dev/null) || continue
+    echo "git-theme=$(basename "$dir") $url $(git -C "$dir" rev-parse --short HEAD)"
+  done
+} >"$dest/state.txt"
+
+git -C "$repo_dir" status --short -- omarchy/

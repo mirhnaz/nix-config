@@ -1,0 +1,28 @@
+# Omarchy customisations kept as copies in this repo (paths relative to ~/.config).
+# bin/omarchy-snapshot copies them here (mirrored under omarchy/), and
+# bin/omarchy-restore copies them back after a reinstall.
+# Copies, never symlinks: Omarchy's settings UI must be able to rewrite the live files.
+# A directory is mirrored whole, skipping *.sample and *.bak* files.
+
+# Hyprland overrides (keybindings incl. MX Master thumb-wheel volume, input, look, monitors, session)
+hypr/autostart.lua
+hypr/bindings.lua
+hypr/hyprland.lua
+hypr/hyprsunset.conf
+hypr/input.lua
+hypr/looknfeel.lua
+hypr/monitors.lua
+hypr/session.lua
+hypr/xdph.conf
+hypr/scripts
+
+# Omarchy shell: bar/idle layout, menu, hooks, own plugins
+omarchy/shell.json
+omarchy/extensions
+omarchy/hooks
+omarchy/plugins/mir.indicators
+omarchy/plugins/mir.switch-user
+
+# Chrome/Chromium flags (--disable-gpu-memory-buffer-video-frames fixes black Netflix on NVIDIA+Wayland)
+chrome-flags.conf
+chromium-flags.conf
