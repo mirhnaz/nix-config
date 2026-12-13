@@ -9,7 +9,9 @@ case "${1:-}" in
 Usage: omarchy-restore [--execute]
 
 Copy the paths in omarchy/snapshot.list from the repo back into ~/.config,
-reinstall the git themes recorded in omarchy/state.txt, then re-apply the
+reinstall the git themes and third-party plugins recorded in omarchy/state.txt
+(plugins via `omarchy plugin add`, which shows its own third-party warning),
+then re-apply the
 saved theme and font and reload Hyprland. Every file it would overwrite is
 first moved to ~/.config/omarchy-restore-backup-<timestamp>/.
 
@@ -71,6 +73,12 @@ if [[ -f $saved/state.txt ]]; then
         read -r name url _commit <<<"$value"
         if [[ ! -d $cfg/omarchy/themes/$name ]]; then
           run omarchy theme install "$url"
+        fi
+        ;;
+      git-plugin)
+        read -r name url _commit <<<"$value"
+        if [[ ! -d $cfg/omarchy/plugins/$name ]]; then
+          run omarchy plugin add "$url"
         fi
         ;;
     esac

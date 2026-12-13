@@ -70,13 +70,13 @@
           ]
         },
         {
+          "id": "io.github.grichard99.omaproton-vpn"
+        },
+        {
           "id": "omarchy.keyboard-layout"
         },
         {
           "id": "omarchy.tailscale"
-        },
-        {
-          "id": "mir.protonvpn"
         },
         {
           "id": "omarchy.agents"
@@ -108,7 +108,7 @@
     "position": "top"
   },
   "dock": {
-    "visibility": "hidden"
+    "visibility": "off"
   },
   "idle": {
     "lock": 600,

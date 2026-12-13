@@ -45,6 +45,13 @@ done <"$dest/snapshot.list"
     url=$(git -C "$dir" remote get-url origin 2>/dev/null) || continue
     echo "git-theme=$(basename "$dir") $url $(git -C "$dir" rev-parse --short HEAD)"
   done
+  # Third-party plugins installed with `omarchy plugin add` (git clones): recorded
+  # by URL, reinstalled by omarchy-restore. Their bar placement lives in shell.json.
+  for dir in "$src"/omarchy/plugins/*/; do
+    [[ -d $dir/.git && -f $dir/manifest.json ]] || continue
+    url=$(git -C "$dir" remote get-url origin 2>/dev/null) || continue
+    echo "git-plugin=$(basename "$dir") $url $(git -C "$dir" rev-parse --short HEAD)"
+  done
 } >"$dest/state.txt"
 
 git -C "$repo_dir" status --short -- omarchy/
