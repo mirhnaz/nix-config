@@ -1,4 +1,4 @@
 # Written by bin/omarchy-snapshot; read by bin/omarchy-restore.
-theme=Tokyo Night
+theme=Hackerman
 font=BlexMono Nerd Font
 git-theme=japan-night https://github.com/devgtv/omarchy-japan-night-theme.git ec53731

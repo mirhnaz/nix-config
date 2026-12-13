@@ -1,0 +1,14 @@
+{
+  "title": "Proton VPN",
+  "status.connected": "Connected",
+  "status.disconnected": "Disconnected",
+  "status.connecting": "Connecting…",
+  "status.disconnecting": "Disconnecting…",
+  "action.connectFastest": "Connect (Fastest)",
+  "action.disconnect": "Disconnect",
+  "action.signIn": "Sign in (Terminal)",
+  "section.countries": "Quick Connect",
+  "tooltip.disconnected": "Proton VPN: Disconnected\nLeft-click: menu · Right-click: connect",
+  "tooltip.connected": "Proton VPN: %1\nLeft-click: menu · Right-click: disconnect",
+  "tooltip.busy": "Proton VPN: %1"
+}

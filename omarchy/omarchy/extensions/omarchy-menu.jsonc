@@ -27,4 +27,15 @@
   // Example: replace the default About action by reusing the same id. Existing
   // fields are kept unless overridden.
   // "about": {"icon":"","label":"About","action":"omarchy-launch-or-focus-tui \"zsh -c 'fastfetch; read -k 1'\""},
+
+  "protonvpn": {"icon":"󰦝","label":"Proton VPN","aliases":["vpn","proton"]},
+  "protonvpn.connect": {"icon":"󰒘","label":"Connect (Fastest)","action":"protonvpn connect"},
+  "protonvpn.disconnect": {"icon":"󰦞","label":"Disconnect","action":"protonvpn disconnect"},
+  "protonvpn.us": {"icon":"󰆤","label":"United States (US)","action":"protonvpn connect --country US"},
+  "protonvpn.my": {"icon":"󰆤","label":"Malaysia (MY)","action":"protonvpn connect --country MY"},
+  "protonvpn.jp": {"icon":"󰆤","label":"Japan (JP)","action":"protonvpn connect --country JP"},
+  "protonvpn.hk": {"icon":"󰆤","label":"Hong Kong (HK)","action":"protonvpn connect --country HK"},
+  "protonvpn.in": {"icon":"󰆤","label":"India (IN)","action":"protonvpn connect --country IN"},
+  "protonvpn.sg": {"icon":"󰆤","label":"Singapore (SG)","action":"protonvpn connect --country SG"},
+  "protonvpn.signin": {"icon":"󰌆","label":"Sign in","action":"omarchy-launch-floating-terminal-with-presentation /home/mir/.config/omarchy/plugins/mir.protonvpn/signin.sh"}
 }

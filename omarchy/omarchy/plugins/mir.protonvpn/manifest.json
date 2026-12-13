@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "mir.protonvpn",
+  "name": "Proton VPN",
+  "version": "1.0.0",
+  "author": "mir",
+  "description": "On-demand Proton VPN status and quick country switching in the Omarchy bar.",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Proton VPN",
+    "description": "Connect, disconnect, and switch Proton VPN countries from the bar.",
+    "category": "Network",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

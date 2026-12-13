@@ -1,6 +1,6 @@
 {
   "bar": {
-    "background": "opaque",
+    "background": "none",
     "layout": {
       "center": [
         {
@@ -74,6 +74,9 @@
         },
         {
           "id": "omarchy.tailscale"
+        },
+        {
+          "id": "mir.protonvpn"
         },
         {
           "id": "omarchy.agents"

@@ -22,6 +22,7 @@ omarchy/extensions
 omarchy/hooks
 omarchy/plugins/mir.indicators
 omarchy/plugins/mir.switch-user
+omarchy/plugins/mir.protonvpn
 
 # Chrome/Chromium flags (--disable-gpu-memory-buffer-video-frames fixes black Netflix on NVIDIA+Wayland)
 chrome-flags.conf
