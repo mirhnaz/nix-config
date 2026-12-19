@@ -27,3 +27,4 @@ omarchy/plugins/mir.protonvpn
 # Chrome/Chromium flags (--disable-gpu-memory-buffer-video-frames fixes black Netflix on NVIDIA+Wayland)
 chrome-flags.conf
 chromium-flags.conf
+systemd/user/gnome-keyring-daemon.service.d

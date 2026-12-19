@@ -35,10 +35,6 @@ o.bind("SUPER + ALT + L", "Learnomarchy", "/home/mir/.local/bin/learnomarchy")
 o.rebind("SUPER + mouse_down", "Next scrolling window or workspace", "bash ~/.config/hypr/scripts/mouse-wheel-focus forward")
 o.rebind("SUPER + mouse_up", "Previous scrolling window or workspace", "bash ~/.config/hypr/scripts/mouse-wheel-focus back")
 
-o.bind("SUPER + CTRL + G", "Toggle ScrollOverview", function()
-  hl.plugin.scrolloverview.overview("toggle all")
-end)
-
 -- Screenshots on a Mac keyboard (no Print key), macOS-style Cmd+Ctrl+Shift+3/4.
 -- Both copy to the clipboard and save to ~/Pictures/Screenshots.
 -- 3: whole focused monitor, captured instantly (no overlay, no click)

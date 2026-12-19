@@ -1,5 +1,5 @@
 # Written by bin/omarchy-snapshot; read by bin/omarchy-restore.
-theme=Hackerman
+theme=Everforest
 font=BlexMono Nerd Font
 git-theme=japan-night https://github.com/devgtv/omarchy-japan-night-theme.git ec53731
 git-plugin=io.github.grichard99.omaproton-vpn https://github.com/grichard99/omaproton-vpn 9fae82e
