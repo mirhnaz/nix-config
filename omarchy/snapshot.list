@@ -20,7 +20,6 @@ hypr/scripts
 omarchy/shell.json
 omarchy/extensions
 omarchy/hooks
-omarchy/plugins/mir.indicators
 omarchy/plugins/mir.switch-user
 omarchy/plugins/mir.protonvpn
 

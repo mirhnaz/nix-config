@@ -1,6 +1,6 @@
 {
   "bar": {
-    "background": "none",
+    "background": "glassy",
     "layout": {
       "center": [
         {
@@ -12,7 +12,7 @@
       ],
       "centerBegin": [
         {
-          "id": "mir.indicators"
+          "id": "omarchy.indicators"
         }
       ],
       "centerEnd": [
@@ -112,7 +112,7 @@
   },
   "idle": {
     "lock": 600,
-    "screensaver": 150
+    "screensaver": 0
   },
   "plugins": [],
   "version": 1

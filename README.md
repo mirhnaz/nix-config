@@ -303,8 +303,7 @@ On macOS, a new fish shell warns when the Mac has drifted from
 
 The working `mir`/`ayaan` setup is tracked in
 [`omarchy/system/family-switch`](omarchy/system/family-switch), alongside the
-custom bar widgets in `omarchy/omarchy/plugins/mir.switch-user` and
-`omarchy/omarchy/plugins/mir.indicators`. It uses Omarchy's existing UWSM
+custom bar widget in `omarchy/omarchy/plugins/mir.switch-user`. It uses Omarchy's existing UWSM
 desktop command and the upstream
 [omarchy-multi-user](https://github.com/drodol/omarchy-multi-user) bar widget,
 with a local helper that avoids SDDM's failing second-greeter path.
