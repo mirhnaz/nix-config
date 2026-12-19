@@ -50,6 +50,7 @@
 
       # development
       github-cli
+      glab # GitLab CLI (`glab auth login`)
       awscli2 # AWS CLI v2 (`aws`)
       ssm-session-manager-plugin # `aws ssm start-session` plugin
       cloc
