@@ -124,6 +124,32 @@ let
     mv -f -- "$tmp" "$vfs_cfg"
     trap - EXIT
   '';
+
+  # Disable terminal graphics previews (and their background thumbnail preloaders)
+  # for images, videos, PDFs, and fonts while keeping folder, text, code, and
+  # archive previews intact.
+  noMediaPreview = [
+    {
+      mime = "image/*";
+      run = "noop";
+    }
+    {
+      mime = "video/*";
+      run = "noop";
+    }
+    {
+      mime = "application/pdf";
+      run = "noop";
+    }
+    {
+      mime = "font/*";
+      run = "noop";
+    }
+    {
+      mime = "application/ms-opentype";
+      run = "noop";
+    }
+  ];
 in
 {
   home.packages = [ yaziSyncVfs ];
@@ -146,19 +172,25 @@ in
         linemode = "size";
       };
 
-      # Run git.yazi status badges on files and directories.
-      plugin.prepend_fetchers = [
-        {
-          group = "git";
-          url = "*";
-          run = "git";
-        }
-        {
-          group = "git";
-          url = "*/";
-          run = "git";
-        }
-      ];
+      plugin = {
+        # Run git.yazi status badges on files and directories.
+        prepend_fetchers = [
+          {
+            group = "git";
+            url = "*";
+            run = "git";
+          }
+          {
+            group = "git";
+            url = "*/";
+            run = "git";
+          }
+        ];
+
+        # Skip graphic/media previews and background thumbnail preloaders.
+        prepend_previewers = noMediaPreview;
+        prepend_preloaders = noMediaPreview;
+      };
     };
 
     keymap = {
