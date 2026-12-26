@@ -7,19 +7,39 @@ end)
 
 local toggle_enabled = ya.sync(function(st)
   st.enabled = not st.enabled
-  return st.enabled, cx.active.preview.skip
+  return st.enabled
+end)
+
+local set_preview_ratio = ya.sync(function(_, preview)
+  local r = rt.mgr.ratio
+  local old = r[3]
+  if preview == 0 and r[1] == 0 and r[2] == 0 then
+    preview = old == 1 and 2 or 1
+  end
+  rt.mgr.ratio = { r[1], r[2], preview }
+  return old
 end)
 
 local M = {}
 
 function M:entry()
-  local enabled, skip = toggle_enabled()
-  -- Yazi skips `Driver::image_erase` when `peek` sees the same (url, mime,
-  -- skip, layout) signature. Bouncing `skip` forces `Preview::abort` +
-  -- `Driver::image_erase` synchronously, then restores the original offset.
-  local alt_skip = skip == 0 and 1 or 0
-  ya.emit("peek", { alt_skip, force = true })
-  ya.emit("peek", { skip, force = true })
+  local enabled = toggle_enabled()
+  if not enabled then
+    -- Yazi's Peek::act only runs Driver::image_erase when PreviewSig
+    -- (url, mime, layout) changes. Temporarily collapsing the preview ratio
+    -- forces Reflow + Preview::abort + Driver::image_erase, then restores it.
+    local old = set_preview_ratio(0)
+    if old > 0 then
+      ya.emit("app:resize", {})
+      ya.sleep(0.05)
+      set_preview_ratio(old)
+      ya.emit("app:resize", {})
+    else
+      ya.emit("peek", { force = true })
+    end
+  else
+    ya.emit("peek", { force = true })
+  end
   ya.notify({
     title = "Media Previews",
     content = enabled and "Enabled" or "Disabled",
