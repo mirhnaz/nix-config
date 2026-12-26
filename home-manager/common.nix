@@ -10,6 +10,7 @@
     ./pele.nix # Mermaid-to-SVG command for agents; uses the host's Node
     ./aliases.nix # shared shell shortcuts (fish + Omarchy bash)
     ./yazi.nix # terminal file manager (local + remote SFTP via VFS)
+    ./rex.nix # Rex multiplexer keymap and custom actions (macOS + Omarchy)
   ];
 
   home.packages =

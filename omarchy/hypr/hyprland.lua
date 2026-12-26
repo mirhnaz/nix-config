@@ -29,3 +29,7 @@ require("default.hypr.toggles")
 -- Add any other personal Hyprland configuration below.
 -- o.window("qemu", { workspace = "5" })
 
+-- Treat Rex Rune as a terminal so Omarchy's universal Super+C/V clipboard
+-- (sends Ctrl+Shift+C/V) and Ctrl+Space multiplexer prefix pass-through work.
+o.window("dev\\.shuv\\.rex-rune", { tag = "+terminal" })
+
