@@ -7,14 +7,19 @@ end)
 
 local toggle_enabled = ya.sync(function(st)
   st.enabled = not st.enabled
-  return st.enabled
+  return st.enabled, cx.active.preview.skip
 end)
 
 local M = {}
 
 function M:entry()
-  local enabled = toggle_enabled()
-  ya.emit("peek", { force = true })
+  local enabled, skip = toggle_enabled()
+  -- Yazi skips `Driver::image_erase` when `peek` sees the same (url, mime,
+  -- skip, layout) signature. Bouncing `skip` forces `Preview::abort` +
+  -- `Driver::image_erase` synchronously, then restores the original offset.
+  local alt_skip = skip == 0 and 1 or 0
+  ya.emit("peek", { alt_skip, force = true })
+  ya.emit("peek", { skip, force = true })
   ya.notify({
     title = "Media Previews",
     content = enabled and "Enabled" or "Disabled",
