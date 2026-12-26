@@ -9,6 +9,7 @@
   imports = [
     ./pele.nix # Mermaid-to-SVG command for agents; uses the host's Node
     ./aliases.nix # shared shell shortcuts (fish + Omarchy bash)
+    ./yazi.nix # terminal file manager (local + remote SFTP via VFS)
   ];
 
   home.packages =
