@@ -12,9 +12,122 @@
 # Theme is deliberately left unset so Yazi inherits the terminal's ANSI palette
 # (Ghostty Doom One on macOS, active Omarchy theme on Linux).
 #
+# Remote SFTP hosts are NOT duplicated here: `yazi-sync-vfs` derives
+# ~/.config/yazi/vfs.toml directly from each host's existing ~/.ssh/config via
+# `ssh -G` (on HM activation and whenever ~/.ssh/config changes before `y`).
+#
 # Note: nixpkgs' `pkgs.yazi` already wraps jq, poppler-utils, 7zz,
 # ffmpeg-headless, fd, ripgrep, fzf, zoxide, imagemagick, chafa, and resvg.
+let
+  # Uses the host's OpenSSH (`ssh -G`) rather than pkgs.openssh so macOS-only
+  # options like `UseKeychain` in ~/.ssh/config parse cleanly.
+  yaziSyncVfs = pkgs.writeShellScriptBin "yazi-sync-vfs" ''
+    set -euo pipefail
+
+    ssh_cfg="''${HOME}/.ssh/config"
+    vfs_dir="''${XDG_CONFIG_HOME:-$HOME/.config}/yazi"
+    vfs_cfg="''${vfs_dir}/vfs.toml"
+
+    [ -r "$ssh_cfg" ] || exit 0
+    if [ "''${1:-}" != "--force" ] && [ -f "$vfs_cfg" ] && [ "$vfs_cfg" -nt "$ssh_cfg" ]; then
+      exit 0
+    fi
+
+    ssh_bin="$(command -v ssh || echo /usr/bin/ssh)"
+    [ -x "$ssh_bin" ] || exit 0
+
+    mkdir -p "$vfs_dir"
+    tmp="$(mktemp "''${vfs_dir}/vfs.toml.XXXXXX")"
+    trap 'rm -f -- "$tmp"' EXIT
+
+    {
+      echo "# Auto-generated from ~/.ssh/config by yazi-sync-vfs (home-manager/yazi.nix)."
+      echo "# Edit ~/.ssh/config; this file refreshes automatically when running \`y\`."
+    } > "$tmp"
+
+    seen="|"
+    while IFS= read -r line || [ -n "$line" ]; do
+      line="''${line%%#*}"
+      case "$line" in
+        *[!$' \t']*) ;;
+        *) continue ;;
+      esac
+
+      read -r key rest <<< "$line"
+      case "''${key,,}" in
+        host) ;;
+        *) continue ;;
+      esac
+
+      for alias in $rest; do
+        case "$alias" in
+          *"*"*|*"?"*|!*) continue ;;
+        esac
+
+        # Yazi VFS domain names must be lowercase kebab-case, <= 20 chars.
+        domain="''${alias,,}"
+        if [ "''${#domain}" -gt 20 ] || [[ ! "$domain" =~ ^[a-z0-9-]+$ ]]; then
+          continue
+        fi
+
+        case "$seen" in
+          *"|''${domain}|"*) continue ;;
+        esac
+        seen="''${seen}''${domain}|"
+
+        host=""
+        user=""
+        port="22"
+        proxy=""
+        key_file=""
+
+        while IFS=' ' read -r k v; do
+          case "$k" in
+            hostname) host="$v" ;;
+            user) user="$v" ;;
+            port) port="$v" ;;
+            proxycommand|proxyjump)
+              if [ -n "$v" ] && [ "$v" != "none" ]; then
+                proxy="$v"
+              fi
+              ;;
+            identityfile)
+              if [ -z "$key_file" ]; then
+                expanded="''${v/#\~/$HOME}"
+                if [ -r "$expanded" ]; then
+                  key_file="$expanded"
+                fi
+              fi
+              ;;
+          esac
+        done < <("$ssh_bin" -G "$alias" 2>/dev/null || true)
+
+        # Skip ProxyCommand/ProxyJump hosts (Yazi SFTP speaks direct TCP) and git-only remotes.
+        [ -n "$proxy" ] && continue
+        [ "$user" = "git" ] && continue
+        [ -n "$host" ] && [ -n "$user" ] || continue
+
+        {
+          echo ""
+          echo "[sftp.''${domain}]"
+          printf 'host = "%s"\n' "$host"
+          printf 'user = "%s"\n' "$user"
+          printf 'port = %s\n' "$port"
+          if [ -n "$key_file" ]; then
+            printf 'key_file = "%s"\n' "$key_file"
+          fi
+        } >> "$tmp"
+      done
+    done < "$ssh_cfg"
+
+    chmod 600 "$tmp"
+    mv -f -- "$tmp" "$vfs_cfg"
+    trap - EXIT
+  '';
+in
 {
+  home.packages = [ yaziSyncVfs ];
+
   programs.yazi = {
     enable = true;
 
@@ -22,9 +135,9 @@
     # to "yy" for stateVersion < 26.05).
     shellWrapperName = "y";
 
-    # Fish is HM-managed on every host; Omarchy's bash gets the matching wrapper
-    # via ~/.config/hm/yazi.sh below (sourced from aliases.nix's hm/bashrc.sh).
-    enableFishIntegration = true;
+    # Managed explicitly below (Fish + Omarchy bash) so the `y` wrapper refreshes
+    # ~/.config/yazi/vfs.toml from ~/.ssh/config before launching Yazi.
+    enableFishIntegration = false;
 
     settings = {
       mgr = {
@@ -75,30 +188,32 @@
         package = pkgs.yaziPlugins.toggle-pane;
       };
     };
-
-    # Built-in SFTP Virtual Filesystems (~/.config/yazi/vfs.toml).
-    # Authenticates via $SSH_AUTH_SOCK (no secrets in git). Add shared hosts
-    # here or host-specific ones in home-mac.nix / home-omarchy.nix:
-    #
-    # vfs = {
-    #   sftp.my-server = {
-    #     host = "1.2.3.4";
-    #     user = "mir";
-    #     port = 22;
-    #   };
-    # };
-    #
-    # Then run `y sftp://my-server` (or `cd sftp://my-server` inside Yazi) to
-    # browse remote directories and copy/paste directly between local & remote.
   };
 
-  # Counterpart of HM's programs.bash.initExtra snippet (modules/programs/yazi.nix)
-  # for Omarchy's bash, which Home Manager does not manage. Sourced from
-  # ~/.config/hm/bashrc.sh (aliases.nix).
+  # Sync ~/.config/yazi/vfs.toml from ~/.ssh/config during activation so
+  # `yazi sftp://<host>` works immediately without running `y` first.
+  home.activation.syncYaziVfs = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+    run ${yaziSyncVfs}/bin/yazi-sync-vfs --force
+  '';
+
+  # Fish `y` wrapper (cwd-on-exit + fast ~/.ssh/config -> vfs.toml sync).
+  programs.fish.functions.${config.programs.yazi.shellWrapperName} = ''
+    yazi-sync-vfs
+    set -l tmp (mktemp -t "yazi-cwd.XXXXX")
+    command yazi $argv --cwd-file="$tmp"
+    if read cwd < "$tmp"; and [ -n "$cwd" ]; and [ "$cwd" != "$PWD" ]
+      builtin cd -- "$cwd"
+    end
+    rm -f -- "$tmp"
+  '';
+
+  # Counterpart of the `y` wrapper for Omarchy's bash, which Home Manager does
+  # not manage. Sourced from ~/.config/hm/bashrc.sh (aliases.nix).
   xdg.configFile."hm/yazi.sh" = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
     text = ''
       # Generated by Home Manager from home-manager/yazi.nix.
       function ${config.programs.yazi.shellWrapperName}() {
+        yazi-sync-vfs
         local tmp="$(mktemp -t "yazi-cwd.XXXXX")"
         command yazi "$@" --cwd-file="$tmp"
         if cwd="$(<"$tmp")" && [ -n "$cwd" ] && [ "$cwd" != "$PWD" ]; then
