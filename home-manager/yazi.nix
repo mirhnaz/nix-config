@@ -125,29 +125,37 @@ let
     trap - EXIT
   '';
 
-  # Disable terminal graphics previews (and their background thumbnail preloaders)
-  # for images, videos, PDFs, and fonts while keeping folder, text, code, and
-  # archive previews intact.
-  noMediaPreview = [
+  # Wrap Yazi's built-in graphic/media previewers and preloaders so they start
+  # disabled by default (keeping folder, text, code, and archive previews on)
+  # and can be toggled on/off at runtime with `M`.
+  mediaPreviewRules = [
+    {
+      mime = "image/{avif,hei?,jxl}";
+      run = "media-preview magick";
+    }
+    {
+      mime = "image/svg+xml";
+      run = "media-preview svg";
+    }
     {
       mime = "image/*";
-      run = "noop";
+      run = "media-preview image";
     }
     {
       mime = "video/*";
-      run = "noop";
+      run = "media-preview video";
     }
     {
       mime = "application/pdf";
-      run = "noop";
+      run = "media-preview pdf";
     }
     {
       mime = "font/*";
-      run = "noop";
+      run = "media-preview font";
     }
     {
       mime = "application/ms-opentype";
-      run = "noop";
+      run = "media-preview font";
     }
   ];
 in
@@ -187,9 +195,9 @@ in
           }
         ];
 
-        # Skip graphic/media previews and background thumbnail preloaders.
-        prepend_previewers = noMediaPreview;
-        prepend_preloaders = noMediaPreview;
+        # Gate graphic/media previews and background preloaders behind `M` toggle.
+        prepend_previewers = mediaPreviewRules;
+        prepend_preloaders = mediaPreviewRules;
       };
     };
 
@@ -205,6 +213,11 @@ in
           run = "plugin toggle-pane max-preview";
           desc = "Maximize or restore the preview pane";
         }
+        {
+          on = "M";
+          run = "plugin media-preview";
+          desc = "Toggle media previews on/off";
+        }
       ];
     };
 
@@ -212,6 +225,9 @@ in
       git = {
         package = pkgs.yaziPlugins.git;
         setup = true;
+      };
+      media-preview = {
+        package = pkgs.writeTextDir "main.lua" (builtins.readFile ./yazi-media-preview.lua);
       };
       smart-enter = {
         package = pkgs.yaziPlugins.smart-enter;
