@@ -10,6 +10,9 @@ dofile((os.getenv("OMARCHY_PATH") or "/usr/share/omarchy") .. "/default/hypr/boo
 -- keeping core window-manager bindings:
 -- omarchy_preinstalled_bindings = false
 
+-- Prevent Omarchy's default rule from forcing Moonlight into fullscreen.
+package.loaded["default.hypr.apps.moonlight"] = true
+
 -- Load Omarchy defaults.
 require("default.hypr.omarchy")
 
@@ -32,4 +35,12 @@ require("default.hypr.toggles")
 -- Treat Rex Rune as a terminal so Omarchy's universal Super+C/V clipboard
 -- (sends Ctrl+Shift+C/V) and Ctrl+Space multiplexer prefix pass-through work.
 o.window("dev\\.shuv\\.rex-rune", { tag = "+terminal" })
+
+-- Open Moonlight as a resizable floating window; its own display mode setting decides fullscreen.
+o.window("com\\.moonlight_stream\\.Moonlight", {
+  float = true,
+  center = true,
+  size = { 1920, 810 }, -- 64:27, same shape as the 5120x2160 stream (no black bars)
+  idle_inhibit = "fullscreen",
+})
 

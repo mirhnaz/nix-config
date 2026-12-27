@@ -302,6 +302,26 @@ items, outdated Homebrew packages, and untracked top-level installs to
 Run `brew-sync` to update/upgrade and install missing Brewfile items, or
 `brew-sync --status` for the full breakdown.
 
+### Streaming the Mac to Omarchy (Sunshine + Moonlight)
+
+Sunshine on the Mac is installed by hand from its
+[GitHub releases](https://github.com/LizardByte/Sunshine/releases) (no Homebrew
+cask). Use a build newer than 2026.914: that one pins the pointer to the
+top-left corner once the main display's ID changes. If the pointer moves but
+clicks and keys do nothing, Sunshine is missing Accessibility permission.
+
+On Wi-Fi, macOS's AWDL radio (AirDrop/AirPlay) stalls the stream twice a second.
+`awdl-guard` keeps it off only while a stream is active:
+
+```sh
+sudo ~/dev/nix-config/bin/awdl-guard install    # re-run after editing the script
+awdl-guard status
+sudo ~/dev/nix-config/bin/awdl-guard uninstall
+```
+
+In Moonlight on Omarchy, set "Capture system keyboard shortcuts" to "always" so
+Cmd shortcuts reach the Mac; Ctrl+Alt+Shift+Z releases them.
+
 ### Omarchy family user switching
 
 The working `mir`/`ayaan` setup is tracked in

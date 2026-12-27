@@ -1,0 +1,104 @@
+#!/bin/bash
+# Turn AWDL (AirDrop/AirPlay/Handoff radio) off while Sunshine is streaming.
+# AWDL shares the Wi-Fi radio and stalls it for up to ~100 ms every 0.5 s,
+# which makes a Moonlight stream stutter. macOS keeps turning it back on, so a
+# root LaunchDaemon re-applies it for as long as a stream is active.
+set -euo pipefail
+
+LABEL=local.awdl-guard
+HELPER=/Library/PrivilegedHelperTools/$LABEL
+PLIST=/Library/LaunchDaemons/$LABEL.plist
+# Sunshine's video port (base 47989 + 9); only bound while a client is streaming.
+VIDEO_PORT=47998
+
+usage() {
+  cat <<'HELP'
+Usage: awdl-guard <command>
+
+  status            Show the service, stream and AWDL state (no sudo)
+  sudo … install    Install (or update) and start the LaunchDaemon
+  sudo … uninstall  Stop and remove it, and turn AWDL back on
+
+While a Sunshine stream is active AWDL is kept off, so AirDrop and AirPlay are
+unavailable; it is turned back on a few seconds after the stream ends.
+HELP
+}
+
+streaming() { [[ $(/usr/sbin/netstat -an -p udp) == *".$VIDEO_PORT "* ]]; }
+awdl_up() { [[ $(/sbin/ifconfig awdl0) == *"<UP,"* ]]; }
+
+need_root() {
+  [[ $EUID -eq 0 ]] || { echo "awdl-guard: run with sudo" >&2; exit 1; }
+}
+
+# Daemon loop. Starts as if holding AWDL down, so a crash can't leave it off.
+run() {
+  need_root
+  held=1
+  trap '[[ $held -eq 0 ]] || /sbin/ifconfig awdl0 up; exit 0' TERM INT
+  while :; do
+    if streaming; then
+      held=1
+      if awdl_up; then /sbin/ifconfig awdl0 down || true; fi
+    elif [[ $held -eq 1 ]]; then
+      if /sbin/ifconfig awdl0 up; then held=0; fi
+    fi
+    sleep 2
+  done
+}
+
+install_daemon() {
+  need_root
+  launchctl bootout "system/$LABEL" 2>/dev/null || true
+  # Root-owned copy: launchd must not run a script from a user-writable repo.
+  install -d -o root -g wheel -m 1755 "$(dirname "$HELPER")"
+  install -o root -g wheel -m 755 "$0" "$HELPER"
+  cat >"$PLIST" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>$LABEL</string>
+  <key>ProgramArguments</key><array><string>$HELPER</string><string>run</string></array>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+</dict>
+</plist>
+PLIST
+  chown root:wheel "$PLIST"
+  chmod 644 "$PLIST"
+  # bootout returns before the old instance has fully gone, so retry briefly.
+  for _ in 1 2 3 4 5; do
+    if launchctl bootstrap system "$PLIST" 2>/dev/null; then
+      echo "awdl-guard installed and running"
+      return
+    fi
+    sleep 1
+  done
+  echo "awdl-guard: launchctl could not start $PLIST" >&2
+  exit 1
+}
+
+uninstall_daemon() {
+  need_root
+  launchctl bootout "system/$LABEL" 2>/dev/null || true
+  rm -f "$PLIST" "$HELPER"
+  /sbin/ifconfig awdl0 up
+  echo "awdl-guard removed; AWDL is back on"
+}
+
+status() {
+  if launchctl print "system/$LABEL" >/dev/null 2>&1; then echo "service: running"; else echo "service: not installed"; fi
+  if [[ -f $HELPER ]] && ! cmp -s "$0" "$HELPER"; then echo "         (installed copy differs; re-run install)"; fi
+  if streaming; then echo "stream:  active"; else echo "stream:  none"; fi
+  if awdl_up; then echo "awdl0:   up"; else echo "awdl0:   down"; fi
+}
+
+case "${1:-}" in
+  install) install_daemon ;;
+  uninstall) uninstall_daemon ;;
+  status) status ;;
+  run) run ;;
+  -h | --help) usage ;;
+  *) usage >&2; exit 1 ;;
+esac
