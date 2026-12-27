@@ -24,7 +24,8 @@ unavailable; it is turned back on a few seconds after the stream ends.
 HELP
 }
 
-streaming() { [[ $(/usr/sbin/netstat -an -p udp) == *".$VIDEO_PORT "* ]]; }
+# lsof, not netstat: netstat lists no sockets at all without root on macOS 27.
+streaming() { /usr/sbin/lsof -nP -a -c Sunshine -iUDP:"$VIDEO_PORT" -t >/dev/null 2>&1; }
 awdl_up() { [[ $(/sbin/ifconfig awdl0) == *"<UP,"* ]]; }
 
 need_root() {
