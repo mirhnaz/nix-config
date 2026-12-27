@@ -40,7 +40,7 @@ o.window("dev\\.shuv\\.rex-rune", { tag = "+terminal" })
 o.window("com\\.moonlight_stream\\.Moonlight", {
   float = true,
   center = true,
-  size = { 1920, 810 }, -- 64:27, same shape as the 5120x2160 stream (no black bars)
+  size = { 1600, 900 },
   idle_inhibit = "fullscreen",
 })
 
