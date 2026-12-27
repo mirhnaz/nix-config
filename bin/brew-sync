@@ -1,0 +1,321 @@
+#!/usr/bin/env python3
+"""Check and sync Homebrew (+ Brewfile uv tools) on macOS.
+
+Usage:
+  brew-sync                     Update Homebrew, install missing Brewfile items,
+                                upgrade outdated packages + uv tools, report
+                                untracked items, and refresh the greeting cache.
+  brew-sync --status            Print a detailed summary without modifying anything.
+  brew-sync --check             Run `brew update` and refresh ~/.cache/hm/brew-status
+                                (used by the daily launchd agent).
+  brew-sync --check --no-update Same, without network `brew update` (fast local check).
+
+Untracked detection uses `brew leaves --installed-on-request` + `brew list --cask`
+against macos/Brewfile so transitive dependencies are never flagged and nothing is
+ever uninstalled or overwritten automatically.
+"""
+
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+REPO = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+BREWFILE = os.path.join(REPO, "macos/Brewfile")
+CACHE_DIR = os.path.expanduser("~/.cache/hm")
+STATUS_FILE = os.path.join(CACHE_DIR, "brew-status")
+BREWFILE_ENTRY_RE = re.compile(r'^\s*(brew|cask)\s+"([^"]+)"')
+
+
+def build_env(no_auto_update=True):
+    env = os.environ.copy()
+    extra_paths = [
+        "/opt/homebrew/bin",
+        "/opt/homebrew/sbin",
+        os.path.expanduser("~/.local/bin"),
+    ]
+    current = env.get("PATH", "").split(":") if env.get("PATH") else []
+    merged = []
+    for p in extra_paths + current:
+        if p and p not in merged:
+            merged.append(p)
+    env["PATH"] = ":".join(merged)
+    env["HOMEBREW_NO_ENV_HINTS"] = "1"
+    if no_auto_update:
+        env["HOMEBREW_NO_AUTO_UPDATE"] = "1"
+    return env
+
+
+def run_capture(cmd, env):
+    return subprocess.run(
+        cmd,
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+
+
+def parse_brewfile(path):
+    formulae = set()
+    casks = set()
+    if not os.path.exists(path):
+        return formulae, casks
+    with open(path, "r", encoding="utf-8") as f:
+        for line in f:
+            m = BREWFILE_ENTRY_RE.match(line)
+            if not m:
+                continue
+            kind, name = m.group(1), m.group(2)
+            target = formulae if kind == "brew" else casks
+            target.add(name)
+            target.add(name.split("/")[-1])
+    return formulae, casks
+
+
+def collect_status(brew, env):
+    # 1. Missing items declared in macos/Brewfile
+    missing_lines = []
+    missing = False
+    if os.path.exists(BREWFILE):
+        res = run_capture(
+            [brew, "bundle", "check", "--verbose", f"--file={BREWFILE}"], env
+        )
+        if res.returncode != 0:
+            missing = True
+            for line in (res.stdout + "\n" + res.stderr).splitlines():
+                stripped = line.strip()
+                if (
+                    stripped
+                    and not stripped.startswith("The Brewfile's dependencies")
+                    and not stripped.startswith("→")
+                ):
+                    missing_lines.append(stripped)
+
+    # 2. Outdated formulae and casks (excluding pinned)
+    outdated_formulae = []
+    outdated_casks = []
+    res = run_capture([brew, "outdated", "--json=v2"], env)
+    if res.returncode == 0 and res.stdout.strip():
+        try:
+            data = json.loads(res.stdout)
+        except json.JSONDecodeError:
+            data = {}
+        for item in data.get("formulae", []):
+            if item.get("pinned"):
+                continue
+            installed = ", ".join(item.get("installed_versions") or [])
+            outdated_formulae.append(
+                (item["name"], installed, item.get("current_version", ""))
+            )
+        for item in data.get("casks", []):
+            if item.get("pinned"):
+                continue
+            installed = ", ".join(item.get("installed_versions") or [])
+            outdated_casks.append(
+                (item["name"], installed, item.get("current_version", ""))
+            )
+
+    # 3. Untracked top-level installs (Mac -> Brewfile)
+    declared_formulae, declared_casks = parse_brewfile(BREWFILE)
+    untracked_formulae = []
+    res = run_capture([brew, "leaves", "--installed-on-request"], env)
+    if res.returncode == 0:
+        for line in res.stdout.splitlines():
+            name = line.strip()
+            if (
+                name
+                and name not in declared_formulae
+                and name.split("/")[-1] not in declared_formulae
+            ):
+                untracked_formulae.append(name)
+
+    untracked_casks = []
+    res = run_capture([brew, "list", "--cask", "-1"], env)
+    if res.returncode == 0:
+        for line in res.stdout.splitlines():
+            name = line.strip()
+            if (
+                name
+                and name not in declared_casks
+                and name.split("/")[-1] not in declared_casks
+            ):
+                untracked_casks.append(name)
+
+    return {
+        "missing": missing,
+        "missing_lines": missing_lines,
+        "outdated_formulae": sorted(outdated_formulae),
+        "outdated_casks": sorted(outdated_casks),
+        "untracked_formulae": sorted(untracked_formulae),
+        "untracked_casks": sorted(untracked_casks),
+    }
+
+
+def format_count_label(label, names):
+    n = len(names)
+    if n == 0:
+        return None
+    if n <= 4:
+        return f"{n} {label} ({', '.join(names)})"
+    return f"{n} {label}"
+
+
+def format_greeting_line(status):
+    parts = []
+    if status["missing"]:
+        parts.append("missing Brewfile items")
+
+    outdated_names = [x[0] for x in status["outdated_formulae"]] + [
+        x[0] for x in status["outdated_casks"]
+    ]
+    outdated_part = format_count_label("outdated", outdated_names)
+    if outdated_part:
+        parts.append(outdated_part)
+
+    untracked_names = status["untracked_formulae"] + status["untracked_casks"]
+    untracked_part = format_count_label("untracked", untracked_names)
+    if untracked_part:
+        parts.append(untracked_part)
+
+    if not parts:
+        return ""
+
+    if status["missing"] or outdated_names:
+        hint = "run: brew-sync"
+    else:
+        hint = "run: brew-sync --status"
+    return f"Homebrew: {', '.join(parts)} — {hint}\n"
+
+
+def write_status_file(content):
+    os.makedirs(CACHE_DIR, exist_ok=True)
+    fd, tmp_path = tempfile.mkstemp(prefix=".brew-status.", dir=CACHE_DIR)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(content)
+        os.replace(tmp_path, STATUS_FILE)
+    except Exception:
+        try:
+            os.unlink(tmp_path)
+        except OSError:
+            pass
+        raise
+
+
+def print_detailed_status(status):
+    any_issue = False
+
+    if status["missing"]:
+        any_issue = True
+        print(f"Missing from {BREWFILE}:")
+        if status["missing_lines"]:
+            for line in status["missing_lines"]:
+                print(f"  - {line}")
+        else:
+            print("  (run `brew bundle check --verbose --file=...` for details)")
+        print()
+
+    outdated = status["outdated_formulae"] + status["outdated_casks"]
+    if outdated:
+        any_issue = True
+        print(f"Outdated ({len(outdated)}):")
+        for name, old, new in status["outdated_formulae"]:
+            print(f"  - {name}: {old} -> {new}")
+        for name, old, new in status["outdated_casks"]:
+            print(f"  - {name} (cask): {old} -> {new}")
+        print()
+
+    untracked = status["untracked_formulae"] + status["untracked_casks"]
+    if untracked:
+        any_issue = True
+        print(
+            f"Untracked in {os.path.relpath(BREWFILE, REPO)} ({len(untracked)}) "
+            "— add to Brewfile or uninstall:"
+        )
+        for name in status["untracked_formulae"]:
+            print(f'  brew "{name}"')
+        for name in status["untracked_casks"]:
+            print(f'  cask "{name}"')
+        print()
+
+    if not any_issue:
+        print("Homebrew is clean: Brewfile satisfied, nothing outdated, nothing untracked.")
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="Check and sync Homebrew (+ Brewfile uv tools) on macOS."
+    )
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--check",
+        action="store_true",
+        help="Read-only check; writes ~/.cache/hm/brew-status.",
+    )
+    mode.add_argument(
+        "--status",
+        action="store_true",
+        help="Print detailed Homebrew status without modifying anything.",
+    )
+    parser.add_argument(
+        "--no-update",
+        action="store_true",
+        help="Skip `brew update` (useful for offline or fast local checks).",
+    )
+    args = parser.parse_args()
+
+    env = build_env(no_auto_update=True)
+    brew = shutil.which("brew", path=env["PATH"])
+    if not brew:
+        if args.check:
+            return 0
+        print("brew not found on PATH.", file=sys.stderr)
+        return 1
+
+    if args.check:
+        if not args.no_update:
+            # Ignore network failures so offline runs still refresh local status.
+            run_capture([brew, "update", "--quiet"], env)
+        status = collect_status(brew, env)
+        write_status_file(format_greeting_line(status))
+        return 0
+
+    if args.status:
+        status = collect_status(brew, env)
+        write_status_file(format_greeting_line(status))
+        print_detailed_status(status)
+        return 0
+
+    # Interactive full sync
+    if not args.no_update:
+        print("==> brew update")
+        subprocess.run([brew, "update"], env=env, check=True)
+
+    if os.path.exists(BREWFILE):
+        print(f"==> brew bundle install --file={BREWFILE}")
+        subprocess.run(
+            [brew, "bundle", "install", f"--file={BREWFILE}"], env=env, check=True
+        )
+
+    print("==> brew upgrade")
+    subprocess.run([brew, "upgrade"], env=env, check=True)
+
+    uv = shutil.which("uv", path=env["PATH"])
+    if uv:
+        print("==> uv tool upgrade --all")
+        subprocess.run([uv, "tool", "upgrade", "--all"], env=env, check=True)
+
+    print()
+    status = collect_status(brew, env)
+    write_status_file(format_greeting_line(status))
+    print_detailed_status(status)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

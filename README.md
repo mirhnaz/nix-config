@@ -295,9 +295,12 @@ Over SSH the prompt starts with `⇄ <hostname>` so a remote shell is obvious
 (`programs.starship.settings.hostname.style`): macOS green (the default),
 Omarchy purple.
 
-On macOS, a new fish shell warns when the Mac has drifted from
-`macos/Brewfile` (checked at most once a day); fix it with
-`brew bundle install --file=macos/Brewfile`.
+On macOS, a daily `launchd` agent (`launchd.agents.brew-check`) runs
+`brew-sync --check` in the background and caches missing `macos/Brewfile`
+items, outdated Homebrew packages, and untracked top-level installs to
+`~/.cache/hm/brew-status`; new fish shells display that summary instantly.
+Run `brew-sync` to update/upgrade and install missing Brewfile items, or
+`brew-sync --status` for the full breakdown.
 
 ### Omarchy family user switching
 

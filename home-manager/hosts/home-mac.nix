@@ -1,4 +1,5 @@
 {
+  config,
   pkgs,
   inputs,
   ...
@@ -26,26 +27,42 @@
     };
   };
 
-  # Warn at shell start when the Mac has drifted from macos/Brewfile (a missing
-  # brew formula silently breaks things like the `ff` abbr, since fastfetch
-  # comes from Homebrew here). `brew bundle check` costs ~0.3s, so it runs at
-  # most once a day — or every shell while drift is known, so the notice keeps
-  # showing until it is fixed.
+  # Daily background Homebrew check: runs `brew-sync --check` (brew update +
+  # missing Brewfile items + outdated packages + untracked top-level installs)
+  # and caches a one-line summary in ~/.cache/hm/brew-status so fish_greeting
+  # stays instant and never stalls shell startup on the network.
+  launchd.agents.brew-check = {
+    enable = true;
+    config = {
+      ProgramArguments = [
+        "/usr/bin/python3"
+        "${config.home.homeDirectory}/dev/nix-config/bin/brew-sync"
+        "--check"
+      ];
+      EnvironmentVariables = {
+        HOME = config.home.homeDirectory;
+        PATH = "/opt/homebrew/bin:/opt/homebrew/sbin:${config.home.homeDirectory}/.local/bin:/usr/bin:/bin:/usr/sbin:/sbin";
+      };
+      StartInterval = 86400;
+      RunAtLoad = true;
+      StandardErrorPath = "${config.home.homeDirectory}/.cache/hm/brew-check.err.log";
+    };
+  };
+
+  # Show cached Homebrew status at shell start (missing Brewfile items,
+  # outdated packages, or untracked top-level installs). Re-checks locally
+  # (offline) when Brewfile, Cellar, or Caskroom changed since the last check;
+  # daily network updates happen in the background via launchd.agents.brew-check.
   programs.fish.functions.fish_greeting = ''
-    command -q brew; or return
+    command -q brew; and command -q brew-sync; or return
     set -l brewfile $NIX_HOME/macos/Brewfile
-    set -l stamp $HOME/.cache/hm/brewfile-check
-    if not test -f $stamp; or test "$(cat $stamp)" = drift; or test -z "$(find $stamp -mmin -1440)"
-      mkdir -p (dirname $stamp)
-      if HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_ENV_HINTS=1 brew bundle check --file=$brewfile >/dev/null 2>&1
-        echo ok > $stamp
-      else
-        echo drift > $stamp
-      end
+    set -l status_file $HOME/.cache/hm/brew-status
+    if not test -f $status_file; or test $brewfile -nt $status_file; or test /opt/homebrew/Cellar -nt $status_file; or test /opt/homebrew/Caskroom -nt $status_file
+      brew-sync --check --no-update >/dev/null 2>&1
     end
-    if test "$(cat $stamp)" = drift
+    if test -s $status_file
       set_color yellow
-      echo "Homebrew drift — run: brew bundle install --file=$brewfile"
+      cat $status_file
       set_color normal
     end
   '';

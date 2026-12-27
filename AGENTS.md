@@ -1,6 +1,6 @@
-# CLAUDE.md
+# AGENTS.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+This file provides guidance to coding agents working with code in this repository.
 
 ## Repository purpose
 
@@ -22,6 +22,19 @@ nix flake update
 # Garbage collection
 nh clean user
 ```
+
+### Always sync and activate both hosts after changes
+
+Whenever changes are made in `~/dev/nix-config`, **always** complete the full rollout across both systems (after getting user confirmation per global preferences):
+
+1. **Validate:** `nix fmt -- --ci` and `nix eval` both `homeConfigurations` (`activationPackage.drvPath`).
+2. **Commit and push** to `origin/main`.
+3. **Activate on macOS:** `nh home switch ~/dev/nix-config`.
+4. **Sync and activate on Omarchy** over SSH:
+   ```sh
+   ssh -o ConnectTimeout=5 mir@mir-omarchy-pc 'bash -lc "cd ~/dev/nix-config && git pull --ff-only && nh home switch ~/dev/nix-config"'
+   ```
+   (If the Omarchy PC is asleep/offline, report it clearly so it can be synced when awake.)
 
 When `nh` is unavailable (fresh install, before first switch), fall back to:
 
@@ -57,7 +70,7 @@ Layered imports — each host file picks its layers:
 
 - `common.nix` — the **universal super-import**, shared by *every* home config (macOS and Linux): packages, shell (fish), git, starship (single shared prompt config, see the Omarchy section), nh (with weekly `nh clean user` via `programs.nh.clean` on macOS; disabled on Omarchy where `systemd.user.enable = false` keeps HM out of Arch's user systemd), and fonts. Anything meant for all machines lives here or is imported from here.
 - `aliases.nix` — **all shell shortcuts.** `home.shellAliases` (plain aliases, HM fans them out to fish and to bash/zsh if ever enabled) + `programs.fish.shellAbbrs`, and on Linux a generated POSIX copy at `~/.config/hm/aliases.sh` for shells HM doesn't manage (Omarchy's bash). Edit shortcuts here, nowhere else.
-- `hosts/home-<host>.nix` — **every** host file sets `home.username` and `home.homeDirectory` (`home.stateVersion` is shared in `common.nix`), picks which layers to import, adds host-specific packages and program configs (e.g. `home-mac.nix` imports `common.nix`, `ghostty.nix`, and `kitty.nix`, and adds btop and the Brewfile-drift `fish_greeting`; `home-omarchy.nix` imports only `common.nix` and leaves desktop/terminal configs to Omarchy).
+- `hosts/home-<host>.nix` — **every** host file sets `home.username` and `home.homeDirectory` (`home.stateVersion` is shared in `common.nix`), picks which layers to import, adds host-specific packages and program configs (e.g. `home-mac.nix` imports `common.nix`, `ghostty.nix`, and `kitty.nix`, and adds btop, `launchd.agents.brew-check`, and the `brew-status` `fish_greeting`; `home-omarchy.nix` imports only `common.nix` and leaves desktop/terminal configs to Omarchy).
 
 When adding a new program: prefer `home-manager/common.nix` if it should run everywhere (guard platform-specific bits with `isDarwin`/`isLinux`), or the host file if it's truly per-machine. macOS-specific bits go in `home-manager/hosts/home-mac.nix`.
 
@@ -72,6 +85,7 @@ macOS only (imported by `home-mac.nix`). Font family, size, `minimum-contrast` a
 ### Helper scripts (`bin/`)
 
 - `ai-reset [--execute] [--force]` — cross-platform (macOS + Omarchy) reset script that wipes Claude long-term tokens (including Mantle's `*.token` files only), HM-generated `claude.nix` `.envrc` files, Claude/ChatGPT/Codex/Antigravity/Gemini/Copilot/Grok/Hermes/T3/Herdr/Muse/Ollama state, macOS Keychain AI entries, and installed AI desktop apps. Dry-run by default.
+- `brew-sync [--status | --check [--no-update]]` — macOS Homebrew helper: checks missing `macos/Brewfile` entries, outdated formulae/casks, and untracked top-level installs (`brew leaves --installed-on-request` + `brew list --cask`), caching a one-line greeting summary in `~/.cache/hm/brew-status`. With no flags, runs `brew update`, `brew bundle install`, `brew upgrade`, and `uv tool upgrade --all`, then prints any untracked items without uninstalling or editing `macos/Brewfile`.
 - `macos-apps` — regenerates the inventory block of `macos/apps.md` from `/Applications` (Homebrew cask / App Store / work MDM / Apple / manual, with matching casks from Homebrew's index). Python, so it runs from fish; only the text between the GENERATED markers is rewritten, and the work-MDM list is read from the `managed:start/end` markers.
 - `omarchy-snapshot` / `omarchy-restore [--execute]` — keep Omarchy-owned customisations as **copies** (never symlinks, so Omarchy's settings UI can still rewrite them). `omarchy-snapshot` copies the paths in `omarchy/snapshot.list` from `~/.config` into `omarchy/` (mirroring `~/.config`, e.g. `omarchy/hypr/bindings.lua`) and writes the current theme, font, git-installed themes and git-installed third-party plugins (e.g. OmaProton VPN) to `omarchy/state.txt`; review with `git diff` and commit. `omarchy-restore` (dry-run by default) copies them back after a reinstall, backing up overwritten files to `~/.config/omarchy-restore-backup-<ts>/`, reinstalls the recorded git themes and plugins (`omarchy plugin add`) and re-applies theme/font. To track another file, add it to `snapshot.list` and re-run the snapshot.
 - `omarchy-family-setup` — explicit sudo installer for `omarchy/system/family-switch/`: on-demand authenticated tty3 login for ayaan, the shared switching helper, and both users' bar widgets (installed from `omarchy/omarchy/plugins/mir.switch-user`). Keep it out of HM activation. It does not restart SDDM or log anyone out.
