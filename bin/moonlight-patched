@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+# Build Moonlight with omarchy/moonlight/*.patch and make it the app-menu default.
+set -euo pipefail
+
+TAG=v6.2.0 # upstream release the patches apply to; keep in step with moonlight-qt
+repo_dir=$(cd -- "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")/.." && pwd)
+lib="$HOME/.local/lib/moonlight-patched"
+entry="$HOME/.local/share/applications/com.moonlight_stream.Moonlight.desktop"
+stock_entry=/usr/share/applications/com.moonlight_stream.Moonlight.desktop
+work="${XDG_CACHE_HOME:-$HOME/.cache}/moonlight-patched"
+
+usage() {
+  cat <<'HELP'
+Usage: moonlight-patched <install|uninstall|status>
+
+  install    Build (about a minute) and make the Moonlight app entry use it.
+             Re-run after a system update that breaks it; no sudo needed.
+  uninstall  Remove it; the app entry goes back to the packaged Moonlight
+  status     Show the versions and whether the build still loads
+
+Fixes washed-out colours when streaming from a Mac on Hyprland. The packaged
+moonlight-qt stays installed: it supplies the dependencies, and the launcher
+falls back to it if the patched build no longer loads.
+HELP
+}
+
+loads() { [[ -x $lib/moonlight ]] && ! ldd "$lib/moonlight" 2>&1 | grep -q 'not found'; }
+
+install_build() {
+  local vk
+  vk=$(pacman -Q vulkan-icd-loader | sed -E 's/.* ([0-9]+\.[0-9]+\.[0-9]+).*/v\1/')
+  rm -rf "$work"
+  mkdir -p "$work/build"
+  git -c advice.detachedHead=false clone -q --depth 1 -b "$TAG" --recurse-submodules --shallow-submodules \
+    https://github.com/moonlight-stream/moonlight-qt.git "$work/src"
+  # Headers only, so vulkan-headers needn't be installed system-wide.
+  git -c advice.detachedHead=false clone -q --depth 1 -b "$vk" \
+    https://github.com/KhronosGroup/Vulkan-Headers.git "$work/vulkan"
+  git -C "$work/src" apply "$repo_dir"/omarchy/moonlight/*.patch
+
+  echo "Building Moonlight $TAG (log: $work/make.log)"
+  if ! (
+    cd "$work/build"
+    export CPATH="$work/vulkan/include"
+    qmake6 "$work/src/moonlight-qt.pro" CONFIG+=release &&
+      nice -n 19 make -j"$(($(nproc) * 2 / 3 + 1))" release
+  ) >"$work/make.log" 2>&1; then
+    tail -n 20 "$work/make.log" >&2
+    exit 1
+  fi
+
+  mkdir -p "$lib" "$(dirname "$entry")"
+  install -s -m 755 "$work/build/app/moonlight" "$lib/moonlight"
+  echo "$TAG" >"$lib/version"
+  cat >"$lib/launch" <<'LAUNCH'
+#!/usr/bin/env bash
+# Written by nix-config's bin/moonlight-patched.
+dir=$(dirname -- "$(readlink -f -- "$0")")
+if ldd "$dir/moonlight" 2>&1 | grep -q 'not found'; then
+  notify-send 'Moonlight' 'The patched build needs rebuilding (moonlight-patched install). Using the packaged one.'
+  exec /usr/bin/moonlight "$@"
+fi
+exec "$dir/moonlight" "$@"
+LAUNCH
+  chmod 755 "$lib/launch"
+  sed "s|^Exec=moonlight|Exec=$lib/launch|" "$stock_entry" >"$entry"
+  loads || { echo 'moonlight-patched: the new build does not load' >&2; exit 1; }
+  rm -rf "$work"
+  echo "Installed $TAG to $lib"
+}
+
+status() {
+  echo "packaged: $(pacman -Q moonlight-qt)"
+  echo "patched:  $(cat "$lib/version" 2>/dev/null || echo 'not installed')"
+  if [[ -e $lib/moonlight ]]; then
+    if loads; then echo 'loads:    yes'; else echo 'loads:    no; run moonlight-patched install'; fi
+  fi
+  if grep -qs "^Exec=$lib/launch" "$entry"; then echo 'app menu: patched'; else echo 'app menu: packaged'; fi
+}
+
+case "${1:-}" in
+  install) install_build ;;
+  uninstall) rm -rf "$lib" "$entry"; echo 'Removed; using the packaged Moonlight' ;;
+  status) status ;;
+  -h | --help) usage ;;
+  *) usage >&2; exit 1 ;;
+esac

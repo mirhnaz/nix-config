@@ -3,6 +3,10 @@
 # AWDL shares the Wi-Fi radio and stalls it for up to ~100 ms every 0.5 s,
 # which makes a Moonlight stream stutter. macOS keeps turning it back on, so a
 # root LaunchDaemon re-applies it for as long as a stream is active.
+#
+# It also gives the Dell the sRGB profile for the length of the stream. Sunshine
+# captures SDR in the display's own colour space but labels it Rec. 709, so with
+# the wide-gamut Native profile the colours arrive dull.
 set -euo pipefail
 
 LABEL=local.awdl-guard
@@ -10,6 +14,12 @@ HELPER=/Library/PrivilegedHelperTools/$LABEL
 PLIST=/Library/LaunchDaemons/$LABEL.plist
 # Sunshine's video port (base 47989 + 9); only bound while a client is streaming.
 VIDEO_PORT=47998
+
+DISPLAY_NAME=DELL
+STREAM_PROFILE="file:///System/Library/ColorSync/Profiles/sRGB%20Profile.icc"
+# The profile to put back. On disk, so it survives a crash, reinstall or reboot.
+SAVED_PROFILE=/var/db/$LABEL.profile
+BETTERDISPLAY=/opt/homebrew/bin/betterdisplaycli
 
 usage() {
   cat <<'HELP'
@@ -20,7 +30,9 @@ Usage: awdl-guard <command>
   sudo … uninstall  Stop and remove it, and turn AWDL back on
 
 While a Sunshine stream is active AWDL is kept off, so AirDrop and AirPlay are
-unavailable; it is turned back on a few seconds after the stream ends.
+unavailable; it is turned back on a few seconds after the stream ends. The Dell
+uses the sRGB colour profile during the stream, then gets its own one back
+(needs BetterDisplay running).
 HELP
 }
 
@@ -32,17 +44,59 @@ need_root() {
   [[ $EUID -eq 0 ]] || { echo "awdl-guard: run with sudo" >&2; exit 1; }
 }
 
+# BetterDisplay is user-writable and profiles are per user, so never run it as
+# root: drop to whoever is logged in. The alarm stops a hang blocking the loop.
+betterdisplay() {
+  local user cmd=(/usr/bin/perl -e 'alarm 5; exec @ARGV' "$BETTERDISPLAY" "$@")
+  /usr/bin/pgrep -x BetterDisplay >/dev/null && [[ -x $BETTERDISPLAY ]] || return 1
+  if [[ $EUID -eq 0 ]]; then
+    user=$(/usr/bin/stat -f %Su /dev/console)
+    [[ $user != root ]] || return 1
+    cmd=(/bin/launchctl asuser "$(/usr/bin/id -u "$user")" /usr/bin/sudo -H -u "$user" "${cmd[@]}")
+  fi
+  "${cmd[@]}" 2>/dev/null
+}
+get_profile() {
+  local url
+  url=$(betterdisplay get -nameLike="$DISPLAY_NAME" -colorProfileURL) || return 1
+  [[ $url == file:///* ]] && printf '%s\n' "$url"
+}
+set_profile() { betterdisplay set -nameLike="$DISPLAY_NAME" -colorProfileURL="$1" >/dev/null; }
+
+use_stream_profile() {
+  local current
+  current=$(get_profile) || return 1
+  [[ $current != "$STREAM_PROFILE" ]] || return 0
+  [[ -s $SAVED_PROFILE ]] || printf '%s\n' "$current" >"$SAVED_PROFILE" || return 1
+  set_profile "$STREAM_PROFILE"
+}
+
+# Leaves the profile alone if it was changed by hand during the stream.
+restore_profile() {
+  local current
+  [[ -s $SAVED_PROFILE ]] || return 0
+  current=$(get_profile) || return 1
+  if [[ $current == "$STREAM_PROFILE" ]]; then
+    set_profile "$(<"$SAVED_PROFILE")" || return 1
+  fi
+  rm -f "$SAVED_PROFILE"
+}
+
 # Daemon loop. Starts as if holding AWDL down, so a crash can't leave it off.
 run() {
   need_root
   held=1
+  local coloured=0 # set the profile once per stream, retrying until it works
   trap '[[ $held -eq 0 ]] || /sbin/ifconfig awdl0 up; exit 0' TERM INT
   while :; do
     if streaming; then
       held=1
       if awdl_up; then /sbin/ifconfig awdl0 down || true; fi
-    elif [[ $held -eq 1 ]]; then
-      if /sbin/ifconfig awdl0 up; then held=0; fi
+      if [[ $coloured -eq 0 ]] && use_stream_profile; then coloured=1; fi
+    else
+      if [[ $held -eq 1 ]] && /sbin/ifconfig awdl0 up; then held=0; fi
+      coloured=0
+      restore_profile || true
     fi
     sleep 2
   done
@@ -83,8 +137,9 @@ PLIST
 uninstall_daemon() {
   need_root
   launchctl bootout "system/$LABEL" 2>/dev/null || true
-  rm -f "$PLIST" "$HELPER"
   /sbin/ifconfig awdl0 up
+  restore_profile || echo "awdl-guard: could not restore the colour profile: $(<"$SAVED_PROFILE")" >&2
+  rm -f "$PLIST" "$HELPER" "$SAVED_PROFILE"
   echo "awdl-guard removed; AWDL is back on"
 }
 
@@ -93,6 +148,8 @@ status() {
   if [[ -f $HELPER ]] && ! cmp -s "$0" "$HELPER"; then echo "         (installed copy differs; re-run install)"; fi
   if streaming; then echo "stream:  active"; else echo "stream:  none"; fi
   if awdl_up; then echo "awdl0:   up"; else echo "awdl0:   down"; fi
+  echo "profile: $(get_profile || echo "unknown (is BetterDisplay running?)")"
+  if [[ -s $SAVED_PROFILE ]]; then echo "         (after the stream: $(<"$SAVED_PROFILE"))"; fi
 }
 
 case "${1:-}" in

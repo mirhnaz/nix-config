@@ -1,0 +1,52 @@
+diff --git a/app/streaming/video/ffmpeg-renderers/plvk.cpp b/app/streaming/video/ffmpeg-renderers/plvk.cpp
+index 3a7b2a1..2997b2d 100644
+--- a/app/streaming/video/ffmpeg-renderers/plvk.cpp
++++ b/app/streaming/video/ffmpeg-renderers/plvk.cpp
+@@ -489,6 +489,8 @@ bool PlVkRenderer::initialize(PDECODER_PARAMETERS params)
+     //
+     // For HDR streaming, we try to find an HDR-capable Vulkan device first then
+     // try another search without the HDR requirement if the first attempt fails.
++    m_VideoFormat = params->videoFormat;
++
+     if (!chooseVulkanDevice(params, params->videoFormat & VIDEO_FORMAT_MASK_10BIT) &&
+         (!(params->videoFormat & VIDEO_FORMAT_MASK_10BIT) || !chooseVulkanDevice(params, false))) {
+         return false;
+@@ -713,7 +715,25 @@ bool PlVkRenderer::mapAvFrameToPlacebo(const AVFrame *frame, pl_frame* mappedFra
+     // bitstream data, so libplacebo incorrectly renders the content as limited range.
+     //
+     // As a workaround, set full range manually in the mapped frame ourselves.
+-    mappedFrame->repr.levels = PL_COLOR_LEVELS_FULL;
++    //
++    // Sunshine's macOS VideoToolbox encoder really does send limited range, and
++    // tags it so. Trust the tag except for AV1, which the workaround is for.
++    const bool limited = frame->color_range == AVCOL_RANGE_MPEG && !(m_VideoFormat & VIDEO_FORMAT_MASK_AV1);
++    mappedFrame->repr.levels = limited ? PL_COLOR_LEVELS_LIMITED : PL_COLOR_LEVELS_FULL;
++
++    static int s_LoggedRange = -1;
++    if (s_LoggedRange != (int)frame->color_range) {
++        s_LoggedRange = (int)frame->color_range;
++        SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "Frame color tags: range=%d primaries=%d trc=%d matrix=%d",
++                    (int)frame->color_range, (int)frame->color_primaries, (int)frame->color_trc, (int)frame->colorspace);
++    }
++
++    // Hosts send sRGB-encoded desktop pixels tagged BT.709. Passing that tag on
++    // makes color-managed Wayland compositors apply the BT.1886 curve and 100-nit
++    // reference white, which washes the picture out. Present SDR as plain sRGB.
++    if (mappedFrame->color.primaries == PL_COLOR_PRIM_BT_709 && !pl_color_space_is_hdr(&mappedFrame->color)) {
++        mappedFrame->color = pl_color_space_srgb;
++    }
+ 
+     return true;
+ }
+diff --git a/app/streaming/video/ffmpeg-renderers/plvk.h b/app/streaming/video/ffmpeg-renderers/plvk.h
+index fdef2f8..431cf2d 100644
+--- a/app/streaming/video/ffmpeg-renderers/plvk.h
++++ b/app/streaming/video/ffmpeg-renderers/plvk.h
+@@ -67,6 +67,7 @@ private:
+     bool mapAvFrameToPlacebo(const AVFrame *frame, pl_frame* mappedFrame);
+     void unmapAvFrameFromPlacebo(const AVFrame *frame, pl_frame* mappedFrame);
+     bool populateQueues(int videoFormat);
++    int m_VideoFormat = 0;
+     bool chooseVulkanDevice(PDECODER_PARAMETERS params, bool hdrOutputRequired);
+     bool tryInitializeDevice(VkPhysicalDevice device, VkPhysicalDeviceProperties* deviceProps,
+                              PDECODER_PARAMETERS decoderParams, bool hdrOutputRequired);

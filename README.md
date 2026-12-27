@@ -319,6 +319,17 @@ awdl-guard status
 sudo ~/dev/nix-config/bin/awdl-guard uninstall
 ```
 
+It also switches the Dell to the sRGB colour profile while streaming, because
+Sunshine sends colours in whatever profile the display uses, and puts the
+previous profile back afterwards. BetterDisplay must be running for that.
+
+Stock Moonlight 6.2.0 shows the Mac washed out on Hyprland. On Omarchy, build the
+patched one and make it the app-menu default (re-run if an update breaks it):
+
+```sh
+~/dev/nix-config/bin/moonlight-patched install
+```
+
 In Moonlight on Omarchy, set "Capture system keyboard shortcuts" to "always" so
 Cmd shortcuts reach the Mac; Ctrl+Alt+Shift+Z releases them.
 
