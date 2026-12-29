@@ -19,5 +19,21 @@ brew "fastfetch"
 brew "duckdb"
 # AI coding agent; releases too often to pin to the weekly flake.lock
 brew "opencode"
+# Cross-platform build system
+brew "cmake"
+# .NET SDK
+brew "dotnet"
+# GitHub CLI; also installed by Nix (github-cli in common.nix)
+brew "gh"
+# Rewrites git history (e.g. purging files from old commits)
+brew "git-filter-repo"
+# JavaScript runtime
+brew "node"
+# Generates Xcode projects from a spec file
+brew "xcodegen"
+# Office suite
+cask "libreoffice"
+# Tiling window manager
+cask "omniwm"
 uv "huggingface-hub[cli]"
 uv "mlx-whisper"
