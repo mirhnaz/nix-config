@@ -23,12 +23,18 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import textwrap
 
 REPO = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 BREWFILE = os.path.join(REPO, "macos/Brewfile")
 CACHE_DIR = os.path.expanduser("~/.cache/hm")
 STATUS_FILE = os.path.join(CACHE_DIR, "brew-status")
 BREWFILE_ENTRY_RE = re.compile(r'^\s*(brew|cask)\s+"([^"]+)"')
+
+
+# Up to this many names fit in the greeting's headline; longer outdated lists go
+# on the lines below it.
+MAX_INLINE_NAMES = 4
 
 
 def build_env(no_auto_update=True):
@@ -166,12 +172,12 @@ def format_count_label(label, names):
     n = len(names)
     if n == 0:
         return None
-    if n <= 4:
+    if n <= MAX_INLINE_NAMES:
         return f"{n} {label} ({', '.join(names)})"
     return f"{n} {label}"
 
 
-def format_greeting_line(status):
+def format_greeting(status):
     parts = []
     if status["missing"]:
         parts.append("missing Brewfile items")
@@ -195,7 +201,18 @@ def format_greeting_line(status):
         hint = "run: brew-sync"
     else:
         hint = "run: brew-sync --status"
-    return f"Homebrew: {', '.join(parts)} — {hint}\n"
+    text = f"Homebrew: {', '.join(parts)} — {hint}\n"
+    if len(outdated_names) > MAX_INLINE_NAMES:
+        text += textwrap.fill(
+            ", ".join(outdated_names),
+            width=78,
+            initial_indent="  ",
+            subsequent_indent="  ",
+            break_long_words=False,
+            break_on_hyphens=False,
+        )
+        text += "\n"
+    return text
 
 
 def write_status_file(content):
@@ -261,7 +278,7 @@ def main():
     mode.add_argument(
         "--check",
         action="store_true",
-        help="Read-only check; writes ~/.cache/hm/brew-status.",
+        help="Read-only check; prints a summary and writes ~/.cache/hm/brew-status.",
     )
     mode.add_argument(
         "--status",
@@ -288,12 +305,14 @@ def main():
             # Ignore network failures so offline runs still refresh local status.
             run_capture([brew, "update", "--quiet"], env)
         status = collect_status(brew, env)
-        write_status_file(format_greeting_line(status))
+        summary = format_greeting(status)
+        write_status_file(summary)
+        print(summary, end="")
         return 0
 
     if args.status:
         status = collect_status(brew, env)
-        write_status_file(format_greeting_line(status))
+        write_status_file(format_greeting(status))
         print_detailed_status(status)
         return 0
 
@@ -318,7 +337,7 @@ def main():
 
     print()
     status = collect_status(brew, env)
-    write_status_file(format_greeting_line(status))
+    write_status_file(format_greeting(status))
     print_detailed_status(status)
     return 0
 
