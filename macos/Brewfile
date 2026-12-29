@@ -23,8 +23,6 @@ brew "opencode"
 brew "cmake"
 # .NET SDK
 brew "dotnet"
-# GitHub CLI; also installed by Nix (github-cli in common.nix)
-brew "gh"
 # Rewrites git history (e.g. purging files from old commits)
 brew "git-filter-repo"
 # JavaScript runtime

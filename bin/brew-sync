@@ -78,23 +78,29 @@ def parse_brewfile(path):
 
 
 def collect_status(brew, env):
-    # 1. Missing items declared in macos/Brewfile
+    # 1. Items declared in macos/Brewfile but not installed. --no-upgrade: without
+    # it, installed-but-outdated packages count as missing; step 2 covers those.
     missing_lines = []
     missing = False
     if os.path.exists(BREWFILE):
         res = run_capture(
-            [brew, "bundle", "check", "--verbose", f"--file={BREWFILE}"], env
+            [
+                brew,
+                "bundle",
+                "check",
+                "--verbose",
+                "--no-upgrade",
+                f"--file={BREWFILE}",
+            ],
+            env,
         )
         if res.returncode != 0:
             missing = True
             for line in (res.stdout + "\n" + res.stderr).splitlines():
+                # "→ Formula foo needs to be installed."; the rest is boilerplate.
                 stripped = line.strip()
-                if (
-                    stripped
-                    and not stripped.startswith("The Brewfile's dependencies")
-                    and not stripped.startswith("→")
-                ):
-                    missing_lines.append(stripped)
+                if stripped.startswith("→"):
+                    missing_lines.append(stripped.lstrip("→ "))
 
     # 2. Outdated formulae and casks (excluding pinned)
     outdated_formulae = []
@@ -212,7 +218,7 @@ def print_detailed_status(status):
 
     if status["missing"]:
         any_issue = True
-        print(f"Missing from {BREWFILE}:")
+        print(f"In {os.path.relpath(BREWFILE, REPO)} but not installed:")
         if status["missing_lines"]:
             for line in status["missing_lines"]:
                 print(f"  - {line}")
