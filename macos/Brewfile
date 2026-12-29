@@ -17,5 +17,7 @@ cask "betterdisplay"
 brew "fastfetch"
 # Analytical SQL CLI; nixpkgs lags upstream (Linux hosts still use the nix build)
 brew "duckdb"
+# AI coding agent; releases too often to pin to the weekly flake.lock
+brew "opencode"
 uv "huggingface-hub[cli]"
 uv "mlx-whisper"
