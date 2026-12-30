@@ -24,6 +24,10 @@
 ;; Local to each machine, not synced.
 (setq org-directory "~/notes/")
 
+;; `SPC p D` adds every project directly inside these folders to `SPC p p`.
+(setq projectile-project-search-path
+      (if (featurep :system 'macos) '("~/dev" "~/personal/dev") '("~/dev")))
+
 ;; Prompts and notes are prose: no line numbers there.
 (setq display-line-numbers-type t)
 (remove-hook 'text-mode-hook #'display-line-numbers-mode)
