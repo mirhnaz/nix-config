@@ -6,7 +6,7 @@
 {
   # Omarchy (Arch) host — Home Manager runs standalone here. GUI apps come
   # from pacman: nix-built GUI apps on a non-NixOS distro have OpenGL/driver
-  # issues (would need nixGL).
+  # issues (would need nixGL). Emacs is the exception, see ../doom.nix.
   imports = [
     ../common.nix
   ];

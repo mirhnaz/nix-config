@@ -11,7 +11,7 @@
     ./aliases.nix # shared shell shortcuts (fish + Omarchy bash)
     ./yazi.nix # terminal file manager (local + remote SFTP via VFS)
     ./rex.nix # Rex multiplexer keymap and custom actions (macOS + Omarchy)
-    ./doom.nix # Doom Emacs in the terminal, $EDITOR (macOS + Omarchy)
+    ./doom.nix # Doom Emacs (GUI), $EDITOR (macOS + Omarchy)
   ];
 
   home.packages =

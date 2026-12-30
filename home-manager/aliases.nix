@@ -23,7 +23,7 @@ let
     ll = "eza -alh --group-directories-first --icons=auto";
     rm = "safe-rm";
     "..." = "cd ../..";
-    # Scratchpad in terminal Emacs (`e` comes from doom.nix).
+    # Scratchpad in Emacs (`e` comes from doom.nix).
     sp = "mkdir -p ~/notes && e ~/notes/scratch.md";
   };
 

@@ -188,6 +188,7 @@ Omarchy's UI. Home Manager manages fish, git, starship, and CLI packages.
 
 7. **Apps come from the distro, not Nix** (Nix-built GUI apps need nixGL on a
    foreign distro). Install GUI apps with `omarchy pkg add` / Omarchy's menu.
+   Emacs is the exception: it comes from Nix (see [Doom Emacs](#doom-emacs)).
 
 8. **Optional: SSH access from the Mac** for remote edits and rollouts:
 
@@ -204,7 +205,7 @@ Things to avoid afterwards:
   omarchy shell, ghostty, kitty, foot, alacritty, btop): Omarchy's UI rewrites
   them, which breaks against read-only store symlinks. That's why Ghostty,
   Kitty, and btop are configured only in `home-mac.nix` and `home-omarchy.nix`
-  doesn't install any GUI packages.
+  doesn't add GUI packages of its own.
 - **Over non-interactive SSH** (`ssh host 'cmd'`), Omarchy's `.bashrc` returns
   before the Home Manager line, so aliases and `NH_FLAKE` aren't set. Use
   `ssh host 'bash -lc "nh home switch ~/dev/nix-config"'` with an explicit
@@ -406,21 +407,22 @@ It loads the Home Manager session variables, the generated
 `~/.config/hm/aliases.sh` (so the same shortcuts work in bash), and atuin's
 bash hooks (`~/.config/hm/atuin.sh`).
 
-### Doom Emacs (terminal editor)
+### Doom Emacs
 
-Every host gets terminal-only Emacs from Nix (`home-manager/doom.nix`), and the
-Doom config in `doom/` is linked to `~/.config/doom`. Doom itself is a git
-checkout that updates itself, so install it once per machine, after the Home
-Manager switch:
+Every host gets GUI Emacs from Nix (`home-manager/doom.nix`), and the Doom
+config in `doom/` is linked to `~/.config/doom`. Doom itself is a git checkout
+that updates itself, so install it once per machine, after the Home Manager
+switch:
 
 ```sh
 git clone --depth 1 https://github.com/doomemacs/doomemacs ~/.config/emacs
 ~/.config/emacs/bin/doom install
 ```
 
-`e <file>` opens a file (starting the Emacs daemon if needed) and is `$EDITOR`;
-`sp` opens `~/notes/scratch.md`, which is local to each machine. Close with
-`C-x #`. Evil is off, so Doom's prefix is `C-c`.
+`e <file>` opens a file in a window, or in the terminal over SSH (starting the
+Emacs daemon if needed), and is `$EDITOR`; `sp` opens `~/notes/scratch.md`,
+which is local to each machine. Close with `C-x #`. Evil is off, so Doom's
+prefix is `C-c`.
 
 After editing `init.el` or `packages.el`, or pulling changes to them, run
 `doom sync` on each machine. Restart the daemon to load any config change:

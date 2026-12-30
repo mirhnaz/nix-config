@@ -4,35 +4,48 @@
   ...
 }:
 
-# Doom Emacs, terminal only, shared by every host (imported from common.nix).
+# Doom Emacs (GUI, with a terminal fallback over SSH), shared by every host
+# (imported from common.nix).
 #
 # Nix owns the Emacs binary and the link to this repo's doom/ directory. Doom
 # itself is a git checkout in ~/.config/emacs that has to stay writable
 # (`doom sync`, `doom upgrade`), so it is cloned once per machine:
 #   git clone --depth 1 https://github.com/doomemacs/doomemacs ~/.config/emacs
 #   ~/.config/emacs/bin/doom install
-#
-# emacs-nox has no GUI, so it is safe on Omarchy (no OpenGL/driver issues).
 let
-  # A command rather than EDITOR="emacsclient -nw -a ''": callers that expand
-  # $EDITOR unquoted (Omarchy's shell functions) would pass the quotes along.
-  # The empty alternate editor starts the daemon when none is running.
+  # The pure-GTK build on Omarchy is a deliberate exception to "GUI apps come
+  # from the distro": it draws with Cairo, so it doesn't need nixGL, and both
+  # hosts get the same Emacs version from flake.lock.
+  emacs = if pkgs.stdenv.hostPlatform.isDarwin then pkgs.emacs else pkgs.emacs-pgtk;
+
+  # `e` opens a window, or a terminal frame when there is no local display (SSH,
+  # Linux console). The empty alternate editor starts the daemon when none is
+  # running. A command rather than EDITOR="emacsclient -c -a ''": callers that
+  # expand $EDITOR unquoted (Omarchy's shell functions) would pass the quotes on.
   #
-  # Nix's Emacs has no terminfo for Ghostty or kitty and refuses to open a frame
-  # there, so it is told xterm-256color. COLORTERM is always set because the
-  # daemon reads it from its own environment, i.e. from whichever terminal
+  # Terminal frames: Nix's Emacs has no terminfo for Ghostty or kitty and refuses
+  # to open there, so it is told xterm-256color. COLORTERM is always set because
+  # the daemon reads it from its own environment, i.e. from whichever terminal
   # started it, and SSH doesn't forward it.
   e = pkgs.writeShellScriptBin "e" ''
-    case "$TERM" in
-      xterm-ghostty | xterm-kitty) export TERM=xterm-256color ;;
-    esac
+    frame=-c
+    if [ -n "''${SSH_CONNECTION:-}" ]; then
+      frame=-nw
+    elif [ "$(uname)" != Darwin ] && [ -z "''${WAYLAND_DISPLAY:-}" ]; then
+      frame=-nw
+    fi
+    if [ "$frame" = -nw ]; then
+      case "$TERM" in
+        xterm-ghostty | xterm-kitty) export TERM=xterm-256color ;;
+      esac
+    fi
     export COLORTERM=truecolor
-    exec ${pkgs.emacs-nox}/bin/emacsclient -nw --alternate-editor= "$@"
+    exec ${emacs}/bin/emacsclient "$frame" --alternate-editor= "$@"
   '';
 in
 {
   home.packages = [
-    pkgs.emacs-nox
+    emacs
     e
   ];
 
