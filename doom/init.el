@@ -3,9 +3,6 @@
 ;; Doom modules, shared by macOS and Omarchy (linked by home-manager/doom.nix).
 ;; Run `doom sync` after editing this file or packages.el, then restart the
 ;; daemon: emacsclient -e '(kill-emacs)'
-;;
-;; `evil` is deliberately off: standard Emacs keys, with Doom's leader on C-c
-;; instead of SPC.
 
 (doom! :completion
        (corfu +orderless)
@@ -21,7 +18,7 @@
        workspaces
 
        :editor
-       ;;(evil +everywhere)
+       (evil +everywhere)
        file-templates
        fold
        snippets

@@ -421,8 +421,8 @@ git clone --depth 1 https://github.com/doomemacs/doomemacs ~/.config/emacs
 
 `e <file>` opens a file in a window, or in the terminal over SSH (starting the
 Emacs daemon if needed), and is `$EDITOR`; `sp` opens `~/notes/scratch.md`,
-which is local to each machine. Close with `C-x #`. Evil is off, so Doom's
-prefix is `C-c`.
+which is local to each machine. Close with `C-x #`. Evil is on, so Doom's
+prefix is `SPC` in normal state.
 
 After editing `init.el` or `packages.el`, or pulling changes to them, run
 `doom sync` on each machine. Restart the daemon to load any config change:
