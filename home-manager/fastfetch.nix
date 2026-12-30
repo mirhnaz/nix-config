@@ -5,6 +5,9 @@
 # macOS' default fastfetch output shows. The binary comes from Homebrew
 # (macos/Brewfile), hence `package = null`. Omarchy keeps its own config.
 #
+# Values start in column 7 and have 47 columns before the box's right edge.
+# Keep every row within that: shorten it, truncate with `{x:-N}`, or use `more`.
+#
 # Left out on purpose: `bluetooth` hangs forever here (2026-12, probably the
 # macOS Bluetooth permission).
 
@@ -36,6 +39,13 @@ let
   lastRow =
     color: icon: type:
     row color icon type // { key = "└ └${icon}"; };
+  # Second row for a value that is too long for one. fastfetch can't wrap, and a
+  # newline would land under the logo. A key of one space hides the key.
+  more = color: type: format: {
+    inherit type;
+    key = " ";
+    format = "{#1;${color}}│ │   {#}${format}";
+  };
   titled = color: key: type: {
     inherit type key;
     keyColor = color;
@@ -84,16 +94,21 @@ in
             format = "{name}{?health}, health {health}{?}{?temperature}, {temperature}{?}";
           }
         )
-        (hw "󰕾" "sound")
+        (hw "󰕾" "sound" // { format = "{name:-39} ({volume-percentage})"; })
         # No SSID: macOS redacts it without the Location permission.
-        (hw "󰖩" "wifi" // { format = "{protocol} - {band} GHz - {security} ({signal-quality})"; })
+        (
+          hw "󰖩" "wifi"
+          // {
+            format = "{?protocol}{protocol} - {band} GHz - {security:4} ({signal-quality}){?}{/protocol}{status}{/}";
+          }
+        )
         (hw "󰩠" "localip" // { format = "{ipv4} ({ifname})"; })
-        (hw "󰇧" "dns" // { format = "DNS: {result}"; })
+        (hw "󰇧" "dns" // { format = "DNS: {result:-42}"; })
         (hw "󰚥" "poweradapter")
         (
           lastRow "green" "󰁹" "battery"
           // {
-            format = "{capacity} [{status}], {cycle-count} cycles{?time-formatted}, {time-formatted} left{?}";
+            format = "{capacity} [{status}], {cycle-count} cycles{?time-formatted}, {time-hours}h {time-minutes}m left{?}";
           }
         )
         boxBottom
@@ -106,9 +121,10 @@ in
         (sw "" "wm")
         (sw "󰉼" "wmtheme")
         (sw "󰔎" "theme")
-        (sw "" "font")
+        (sw "" "font" // { format = "{combined:-47}"; })
         (sw "󰇀" "cursor")
-        (sw "󰏖" "packages")
+        (sw "󰏖" "packages" // { format = "{brew} (brew), {brew-cask} (brew-cask)"; })
+        (more "34" "packages" "{nix-user} (nix-user), {nix-default} (nix-default)")
         (sw "" "shell")
         (sw "" "editor")
         (sw "" "terminal")

@@ -21,6 +21,17 @@ let
     keyColor = "green";
   };
 
+  # Second row for a value that is too long for one; same trick as Omarchy's CPU
+  # rows. Values have 47 columns before the box's right edge.
+  more = color: type: format: {
+    inherit type;
+    key = " ";
+    format = "{#1;${color}}│ │   {#}${format}";
+  };
+
+  isTheme = module: lib.hasInfix "omarchy-theme-current" (module.text or "");
+  terminalFont = lib.filter (module: module.type or null == "terminalfont") shipped.modules;
+
   extend =
     module:
     let
@@ -38,19 +49,37 @@ let
             hideVirtual = true;
             health = true;
             temp = true;
-            format = "{name}: {size}{?health}, health {health}{?}{?temperature}, {temperature}{?}";
+            format = "{name~0,15} {size}{?health}, health {health}{?}{?temperature}, {temperature}{?}";
           }
         )
       ]
     # Memory closes the box (└), so the extra rows go before it.
     else if type == "memory" then
       [
-        (row "󰖩" "wifi")
+        (row "󰖩" "wifi" // { format = "{?ssid}{ssid} ({signal-quality}){?}{/ssid}{status}{/}"; })
+        (more "32" "wifi" "{?protocol}{protocol} - {band} GHz - {security}{?}")
         (row "󰩠" "localip" // { format = "{ipv4} ({ifname})"; })
         (row "󰓡" "swap" // { format = "Swap: {used} / {total} ({percentage})"; })
         (row "" "physicalmemory")
         module
       ]
+    else if type == "packages" then
+      [
+        (
+          module
+          // {
+            format = "{pacman} (pacman){?flatpak-system}, {flatpak-system} (flatpak){?}{?flatpak-user}, {flatpak-user} (flatpak-user){?}";
+          }
+        )
+        (more "34" "packages" "{nix-user} (nix-user), {nix-default} (nix-default)")
+      ]
+    # Omarchy closes the Software box with the terminal font, which prints nothing
+    # in terminals fastfetch doesn't know (Rex). Close it with the theme instead.
+    else if type == "terminalfont" then
+      [ ]
+    else if type != null && isTheme module then
+      map (font: font // { key = lib.replaceStrings [ "└ └" ] [ "│ ├" ] font.key; }) terminalFont
+      ++ [ (module // { key = lib.replaceStrings [ "│ ├" ] [ "└ └" ] module.key; }) ]
     else
       [ module ];
 in
