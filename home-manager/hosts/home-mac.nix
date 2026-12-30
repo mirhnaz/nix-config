@@ -10,6 +10,7 @@
     ../common.nix
     ../ghostty.nix # macOS: Homebrew app, HM-managed config
     ../kitty.nix # macOS: font + colours mirrored from ghostty.nix
+    ../fastfetch.nix # macOS: Homebrew binary, Omarchy-style boxes for `ff`
   ];
 
   home.username = "nazishhussainmir";

@@ -38,7 +38,9 @@ let
   # skipped in aliases.sh.
   abbrs = {
     c = "clear";
-    ff = "fastfetch";
+    # Omarchy: the `ff` preset from fastfetch-omarchy.nix. macOS: the default
+    # config, written by fastfetch.nix.
+    ff = if pkgs.stdenv.hostPlatform.isLinux then "fastfetch -c ff" else "fastfetch";
 
     # covers both `nh os switch` and `nh home switch`
     switch = {

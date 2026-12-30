@@ -70,7 +70,7 @@ Layered imports — each host file picks its layers:
 
 - `common.nix` — the **universal super-import**, shared by *every* home config (macOS and Linux): packages, shell (fish), git, starship (single shared prompt config, see the Omarchy section), nh (with weekly `nh clean user` via `programs.nh.clean` on macOS; disabled on Omarchy where `systemd.user.enable = false` keeps HM out of Arch's user systemd), and fonts. Anything meant for all machines lives here or is imported from here.
 - `aliases.nix` — **all shell shortcuts.** `home.shellAliases` (plain aliases, HM fans them out to fish and to bash/zsh if ever enabled) + `programs.fish.shellAbbrs`, and on Linux a generated POSIX copy at `~/.config/hm/aliases.sh` for shells HM doesn't manage (Omarchy's bash). Edit shortcuts here, nowhere else.
-- `hosts/home-<host>.nix` — **every** host file sets `home.username` and `home.homeDirectory` (`home.stateVersion` is shared in `common.nix`), picks which layers to import, adds host-specific packages and program configs (e.g. `home-mac.nix` imports `common.nix`, `ghostty.nix`, and `kitty.nix`, and adds btop, `launchd.agents.brew-check`, and the `brew-status` `fish_greeting`; `home-omarchy.nix` imports only `common.nix` and leaves desktop/terminal configs to Omarchy).
+- `hosts/home-<host>.nix` — **every** host file sets `home.username` and `home.homeDirectory` (`home.stateVersion` is shared in `common.nix`), picks which layers to import, adds host-specific packages and program configs (e.g. `home-mac.nix` imports `common.nix`, `ghostty.nix`, `kitty.nix`, and `fastfetch.nix`, and adds btop, `launchd.agents.brew-check`, and the `brew-status` `fish_greeting`; `home-omarchy.nix` imports only `common.nix` and `fastfetch-omarchy.nix` and leaves desktop/terminal configs to Omarchy).
 
 When adding a new program: prefer `home-manager/common.nix` if it should run everywhere (guard platform-specific bits with `isDarwin`/`isLinux`), or the host file if it's truly per-machine. macOS-specific bits go in `home-manager/hosts/home-mac.nix`.
 
@@ -81,6 +81,10 @@ macOS only (imported by `home-mac.nix`): theme (`"Doom One"`), font (`BlexMono N
 ### Kitty (`home-manager/kitty.nix`)
 
 macOS only (imported by `home-mac.nix`). Font family, size, `minimum-contrast` and colours are read from `programs.ghostty.settings`, so kitty follows the Ghostty theme and font automatically — don't set them in `kitty.nix`. Colours are converted at build time from Ghostty's own theme file (the `ghostty-themes` tarball pinned there, matching nixpkgs' ghostty `deps.nix`); kitty-themes' same-named themes have different palettes. The app itself comes from nixpkgs (not Homebrew, unlike Ghostty) and is copied to `~/Applications/Home Manager Apps` by `targets.darwin.copyApps` in `home-mac.nix` (copies, not `linkApps` symlinks, so Spotlight finds it). On Omarchy, Omarchy owns `~/.config/kitty/kitty.conf` directly.
+
+### Fastfetch (`home-manager/fastfetch.nix`, `fastfetch-omarchy.nix`)
+
+`fastfetch.nix` is macOS only (imported by `home-mac.nix`): `ff` in Omarchy's Hardware / Software / Age box layout, plus everything macOS' default fastfetch output shows (battery, power adapter, swap, Wi-Fi, …). The binary comes from Homebrew (`package = null`). Don't add the `bluetooth` module: it hangs. On Omarchy, `ff` runs `fastfetch -c ff`, a preset that `fastfetch-omarchy.nix` builds from `fastfetch-omarchy.json` (a verbatim copy of Omarchy's `/etc/fastfetch/config.jsonc`; the fish greeting warns when it changes) plus extra hardware rows. Never write `~/.config/fastfetch/config.jsonc` there: it disables the About window's sizing and animation and leaks the Wi-Fi name and local IP into `omarchy-upload-log`.
 
 ### Doom Emacs (`home-manager/doom.nix`, `doom/`)
 
