@@ -406,6 +406,26 @@ It loads the Home Manager session variables, the generated
 `~/.config/hm/aliases.sh` (so the same shortcuts work in bash), and atuin's
 bash hooks (`~/.config/hm/atuin.sh`).
 
+### Doom Emacs (terminal editor)
+
+Every host gets terminal-only Emacs from Nix (`home-manager/doom.nix`), and the
+Doom config in `doom/` is linked to `~/.config/doom`. Doom itself is a git
+checkout that updates itself, so install it once per machine, after the Home
+Manager switch:
+
+```sh
+git clone --depth 1 https://github.com/doomemacs/doomemacs ~/.config/emacs
+~/.config/emacs/bin/doom install
+```
+
+`e <file>` opens a file (starting the Emacs daemon if needed) and is `$EDITOR`;
+`sp` opens `~/notes/scratch.md`, which is local to each machine. Close with
+`C-x #`. Evil is off, so Doom's prefix is `C-c`.
+
+After editing `init.el` or `packages.el`, or pulling changes to them, run
+`doom sync` on each machine. Restart the daemon to load any config change:
+`emacsclient -e '(kill-emacs)'`.
+
 ### Fish shell
 
 Fish is installed and configured for every host via `home-manager/common.nix`.

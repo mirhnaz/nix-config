@@ -82,6 +82,10 @@ macOS only (imported by `home-mac.nix`): theme (`"Doom One"`), font (`BlexMono N
 
 macOS only (imported by `home-mac.nix`). Font family, size, `minimum-contrast` and colours are read from `programs.ghostty.settings`, so kitty follows the Ghostty theme and font automatically — don't set them in `kitty.nix`. Colours are converted at build time from Ghostty's own theme file (the `ghostty-themes` tarball pinned there, matching nixpkgs' ghostty `deps.nix`); kitty-themes' same-named themes have different palettes. The app itself comes from nixpkgs (not Homebrew, unlike Ghostty) and is copied to `~/Applications/Home Manager Apps` by `targets.darwin.copyApps` in `home-mac.nix` (copies, not `linkApps` symlinks, so Spotlight finds it). On Omarchy, Omarchy owns `~/.config/kitty/kitty.conf` directly.
 
+### Doom Emacs (`home-manager/doom.nix`, `doom/`)
+
+Terminal-only (`emacs-nox`), shared by every host, and `$EDITOR` through the `e` wrapper. `~/.config/doom` is an out-of-store symlink to this repo's `doom/`, so edits apply without a switch, but `init.el`/`packages.el` changes need `doom sync` on each host. Doom itself is a mutable git checkout in `~/.config/emacs` (setup in README); keep it out of HM activation. `evil` is off on purpose: the user wants standard Emacs keys. On Omarchy, Omarchy's own Neovim config is left alone.
+
 ### Helper scripts (`bin/`)
 
 - `ai-reset [--execute] [--force]` — cross-platform (macOS + Omarchy) reset script that wipes Claude long-term tokens (including Mantle's `*.token` files only), HM-generated `claude.nix` `.envrc` files, Claude/ChatGPT/Codex/Antigravity/Gemini/Copilot/Grok/Hermes/T3/Herdr/Muse/Ollama state, macOS Keychain AI entries, and installed AI desktop apps. Dry-run by default.

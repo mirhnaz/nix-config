@@ -4,3 +4,4 @@
 result
 *.bak
 .vscode
+doom/custom.el
