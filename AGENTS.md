@@ -84,7 +84,7 @@ macOS only (imported by `home-mac.nix`). Font family, size, `minimum-contrast` a
 
 ### Doom Emacs (`home-manager/doom.nix`, `doom/`)
 
-GUI Emacs from nixpkgs on every host (`emacs` on macOS, `emacs-pgtk` on Omarchy), and `$EDITOR` through the `e` wrapper, which falls back to a terminal frame over SSH. `~/.config/doom` is an out-of-store symlink to this repo's `doom/`, so edits apply without a switch, but `init.el`/`packages.el` changes need `doom sync` on each host. Doom itself is a mutable git checkout in `~/.config/emacs` (setup in README); keep it out of HM activation. `evil` is on with Doom's stock bindings (the user wants the `SPC` menus). On Omarchy, Omarchy's own Neovim config is left alone.
+GUI Emacs from nixpkgs on every host (`emacs` on macOS, `emacs-pgtk` on Omarchy), and `$EDITOR` through the `e` wrapper, which falls back to a terminal frame over SSH. Launchers go to the client too: plain `emacs.desktop` is hidden on Omarchy, and macOS gets an "Emacs Client" app. `~/.config/doom` is an out-of-store symlink to this repo's `doom/`, so edits apply without a switch, but `init.el`/`packages.el` changes need `doom sync` on each host. Doom itself is a mutable git checkout in `~/.config/emacs` (setup in README); keep it out of HM activation. `evil` is on with Doom's stock bindings (the user wants the `SPC` menus). On Omarchy, Omarchy's own Neovim config is left alone.
 
 ### Helper scripts (`bin/`)
 

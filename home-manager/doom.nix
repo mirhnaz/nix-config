@@ -1,5 +1,6 @@
 {
   config,
+  lib,
   pkgs,
   ...
 }:
@@ -42,11 +43,56 @@ let
     export COLORTERM=truecolor
     exec ${emacs}/bin/emacsclient "$frame" --alternate-editor= "$@"
   '';
+
+  # Launching plain Emacs next to a running daemon gives a second, separate
+  # Emacs, so the app launchers should lead to the client instead.
+
+  # Omarchy: nixpkgs already ships "Emacs (Client)"; hide plain "Emacs".
+  hidePlainEmacs = lib.hiPrio (
+    pkgs.writeTextDir "share/applications/emacs.desktop" ''
+      [Desktop Entry]
+      Type=Application
+      Name=Emacs
+      Exec=e %F
+      NoDisplay=true
+    ''
+  );
+
+  # macOS: an "Emacs Client" app for Spotlight. It goes through a login fish
+  # because apps don't get the shell's PATH, which the daemon would inherit.
+  # Plain Emacs.app stays: the client's windows belong to it.
+  clientApp =
+    let
+      launcher = pkgs.writeScript "emacs-client" ''
+        #!/bin/sh
+        exec ${lib.getExe config.programs.fish.package} -lc 'exec ${lib.getExe e} -n'
+      '';
+      plist = pkgs.writeText "Info.plist" (
+        lib.generators.toPlist { escape = true; } {
+          CFBundleName = "Emacs Client";
+          CFBundleIdentifier = "local.emacs-client";
+          CFBundleExecutable = "emacs-client";
+          CFBundleIconFile = "Emacs";
+          CFBundlePackageType = "APPL";
+          CFBundleVersion = emacs.version;
+          CFBundleShortVersionString = emacs.version;
+          LSUIElement = true; # it exits at once; don't flash a Dock icon
+        }
+      );
+    in
+    pkgs.runCommand "emacs-client-app" { } ''
+      app="$out/Applications/Emacs Client.app/Contents"
+      mkdir -p "$app/MacOS" "$app/Resources"
+      cp ${launcher} "$app/MacOS/emacs-client"
+      cp ${plist} "$app/Info.plist"
+      cp ${emacs}/Applications/Emacs.app/Contents/Resources/Emacs.icns "$app/Resources/"
+    '';
 in
 {
   home.packages = [
     emacs
     e
+    (if pkgs.stdenv.hostPlatform.isDarwin then clientApp else hidePlainEmacs)
   ];
 
   # Links to the checkout, not the store: edits apply without a switch.

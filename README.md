@@ -424,6 +424,10 @@ Emacs daemon if needed), and is `$EDITOR`; `sp` opens `~/notes/scratch.md`,
 which is local to each machine. Close with `C-x #`. Evil is on, so Doom's
 prefix is `SPC` in normal state.
 
+From an app launcher, open "Emacs (Client)" on Omarchy or "Emacs Client" on
+macOS: they share the daemon with `e`. Plain Emacs would be a separate instance,
+so it is hidden on Omarchy (on macOS the client needs `Emacs.app`, so it stays).
+
 After editing `init.el` or `packages.el`, or pulling changes to them, run
 `doom sync` on each machine. Restart the daemon to load any config change:
 `emacsclient -e '(kill-emacs)'`.
