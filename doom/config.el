@@ -42,3 +42,38 @@
 
 ;; Frames come and go with emacsclient; don't ask before closing one.
 (setq confirm-kill-emacs nil)
+
+;; `SPC :` shows one key per command; make it the `SPC` one when there is one
+;; (stock picks `C-x 0` over `SPC w d`). Emacs commands whose `SPC` key runs an
+;; equivalent command show that key.
+(defvar +mir-equivalent-commands
+  '((split-window-right . evil-window-vsplit)
+    (split-window-horizontally . evil-window-vsplit)
+    (split-window-below . evil-window-split)
+    (split-window-vertically . evil-window-split)
+    (save-buffer . basic-save-buffer)))
+
+(defun +mir-leader-key (command)
+  "Return the simplest `SPC' key for COMMAND as a string, or nil."
+  (let ((regexp (concat "\\`\\(?:<normal-state> \\)?\\("
+                        (regexp-quote doom-leader-key) " .+\\)"))
+        best best-rank)
+    (dolist (key (where-is-internal
+                  (alist-get command +mir-equivalent-commands command))
+                 best)
+      (let ((desc (key-description key)))
+        (when (string-match regexp desc)
+          (let* ((desc (match-string 1 desc))
+                 ;; Short keys first, ones with Ctrl/Alt/Shift modifiers last.
+                 (rank (+ (length desc)
+                          (if (string-match-p "[CMS]-" desc) 100 0))))
+            (when (or (null best) (< rank best-rank))
+              (setq best desc best-rank rank))))))))
+
+(after! marginalia
+  (define-advice marginalia-annotate-binding (:around (fn cand) +mir-prefer-leader)
+    (let* ((command (intern-soft cand))
+           (key (and (commandp command) (+mir-leader-key command))))
+      (if key
+          (concat " (" (propertize key 'face 'marginalia-key) ")")
+        (funcall fn cand)))))
