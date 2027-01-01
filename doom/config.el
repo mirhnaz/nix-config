@@ -77,3 +77,45 @@
       (if key
           (concat " (" (propertize key 'face 'marginalia-key) ")")
         (funcall fn cand)))))
+
+;; `SPC m p` previews Markdown in a split on the right, refreshed on save, and
+;; closes it again; `SPC m P` opens the preview in the browser.
+(after! markdown-mode
+  (setq markdown-split-window-direction 'right)
+  ;; Stock exports to FILE.html next to FILE.md, then deletes it: that would
+  ;; destroy a real FILE.html, so export to the temporary directory instead.
+  (define-advice markdown-live-preview-get-filename (:override () +mir-temp-file)
+    (expand-file-name
+     (format "markdown-preview-%s.html" (md5 (or buffer-file-name (buffer-name))))
+     temporary-file-directory))
+  (defun +mir-markdown-preview ()
+    "Toggle the side-by-side preview, closing its window when turned off."
+    (interactive)
+    (if (not (bound-and-true-p markdown-live-preview-mode))
+        (markdown-live-preview-mode 1)
+      (let ((window (and (buffer-live-p markdown-live-preview-buffer)
+                         (get-buffer-window markdown-live-preview-buffer))))
+        (markdown-live-preview-mode -1)
+        (when (and (window-live-p window) (not (eq window (selected-window))))
+          (delete-window window)))))
+  (map! :map (markdown-mode-map gfm-mode-map)
+        :localleader
+        :desc "Preview side by side" "p" #'+mir-markdown-preview
+        :desc "Preview in browser" "P" #'markdown-preview))
+
+;; Table borders in that preview only, not on web pages opened in eww. CSS has no
+;; say here; the browser preview uses GitHub's.
+(after! shr
+  (define-advice shr-tag-table (:around (fn dom) +mir-markdown-borders)
+    (if (not (string-match-p "/markdown-preview-[0-9a-f]+\\.html"
+                             (or (plist-get (bound-and-true-p eww-data) :url) "")))
+        (funcall fn dom)
+      (let ((shr-table-vertical-line ?│)
+            (shr-table-horizontal-line ?─)
+            (shr-table-corner ?┼)
+            ;; Monospaced, so the lines meet.
+            (shr-current-font 'fixed-pitch))
+        ;; Rows directly in the table: shr nests a table with a separate header
+        ;; and body inside another one, which would draw a second box.
+        (funcall fn (append (list 'table (dom-attributes dom))
+                            (dom-by-tag dom 'tr)))))))

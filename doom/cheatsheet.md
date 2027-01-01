@@ -72,6 +72,14 @@ These use the system clipboard. `d` and `x` replace what was last copied.
 | Find a file in the project | `SPC SPC` |
 | Next / previous buffer | `SPC b n` / `SPC b p` |
 
+## Markdown
+
+| Want | Key |
+|---|---|
+| Show / hide the preview on the right | `SPC m p` |
+| Refresh the preview | Save (`SPC f s`) |
+| Preview in the browser | `SPC m P` |
+
 ## Find a shortcut
 
 | Want | Key |
