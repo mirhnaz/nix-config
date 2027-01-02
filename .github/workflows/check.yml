@@ -42,6 +42,7 @@ jobs:
         # aarch64-darwin outputs evaluate fine on a Linux runner; nothing is built.
         name:
           - mir@mir-omarchy-pc
+          - deck@steamdeck
           - nazishhussainmir@kfin-mbp-mac
     steps:
       - uses: actions/checkout@v4

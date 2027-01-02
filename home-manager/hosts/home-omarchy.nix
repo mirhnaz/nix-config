@@ -1,25 +1,16 @@
-{
-  pkgs,
-  ...
-}:
+{ ... }:
 
 {
   # Omarchy (Arch) host — Home Manager runs standalone here. GUI apps come
   # from pacman: nix-built GUI apps on a non-NixOS distro have OpenGL/driver
   # issues (would need nixGL). Emacs is the exception, see ../doom.nix.
   imports = [
-    ../common.nix
+    ../linux.nix # shared with the Steam Deck; imports common.nix
     ../fastfetch-omarchy.nix # `ff`: Omarchy's layout plus extra rows
   ];
 
   home.username = "mir";
   home.homeDirectory = "/home/mir";
-
-  # Keep Home Manager out of Arch/Omarchy's systemd --user manager (which owns
-  # the UWSM/Hyprland session): otherwise every `nh home switch` runs Nixpkgs'
-  # sd-switch / systemctl --user daemon-reload against the host's systemd. Run
-  # `nh clean user --keep 5 --keep-since 14d` manually on Omarchy instead.
-  systemd.user.enable = false;
 
   # Desktop/terminal app configs (hypr, omarchy shell, ghostty, kitty, foot,
   # alacritty, btop) are deliberately not managed here so Omarchy's UI
@@ -55,22 +46,4 @@
 
   # Hostname colour in the SSH prompt marker (see common.nix).
   programs.starship.settings.hostname.style = "purple bold";
-
-  # git over https to GitHub uses gh's existing login (gh is from pacman). The
-  # cos repos here are https clones of private repos, so plain `git fetch` needs
-  # it. `gh auth setup-git` can't do this: ~/.config/git/config is an HM store
-  # symlink. Not on the Mac, whose remotes are ssh.
-  programs.git.settings.credential."https://github.com".helper = "!gh auth git-credential";
-
-  home.packages = with pkgs; [
-    # CLI-only tools are safe on a foreign distro
-    nvd
-    killall
-    ethtool
-    android-tools # adb and fastboot
-
-    # lang utils
-    nixd
-    nil
-  ];
 }

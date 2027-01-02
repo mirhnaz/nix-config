@@ -1,5 +1,5 @@
 {
-  description = "Naz Mir's Home Manager config (macOS, Omarchy)";
+  description = "Naz Mir's Home Manager config (macOS, Omarchy, Steam Deck)";
 
   inputs = {
     nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
@@ -34,6 +34,7 @@
 
       homeConfigurations = {
         "mir@mir-omarchy-pc" = mkHome "x86_64-linux" ./home-manager/hosts/home-omarchy.nix;
+        "deck@steamdeck" = mkHome "x86_64-linux" ./home-manager/hosts/home-steamdeck.nix;
         "nazishhussainmir@kfin-mbp-mac" = mkHome "aarch64-darwin" ./home-manager/hosts/home-mac.nix;
       };
     };

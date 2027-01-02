@@ -14,6 +14,7 @@ evaluated by Nix and activated on a host.
 - [Home Manager (standalone)](#home-manager-standalone)
 - [macOS setup](#macos-setup)
 - [Omarchy setup](#omarchy-setup)
+- [Steam Deck setup](#steam-deck-setup)
 - [Everyday commands](#everyday-commands)
 - [Services](#services)
 - [Application configuration](#application-configuration)
@@ -203,13 +204,47 @@ Things to avoid afterwards:
 
 - **Letting Home Manager manage files Omarchy owns** (`~/.bashrc`, hypr,
   omarchy shell, ghostty, kitty, foot, alacritty, btop): Omarchy's UI rewrites
-  them, which breaks against read-only store symlinks. That's why Ghostty,
-  Kitty, and btop are configured only in `home-mac.nix` and `home-omarchy.nix`
-  doesn't add GUI packages of its own.
+  them, which breaks against read-only store symlinks. That's why
+  `home-omarchy.nix` doesn't import `ghostty.nix` or `kitty.nix`, or add GUI
+  packages of its own.
 - **Over non-interactive SSH** (`ssh host 'cmd'`), Omarchy's `.bashrc` returns
   before the Home Manager line, so aliases and `NH_FLAKE` aren't set. Use
   `ssh host 'bash -lc "nh home switch ~/dev/nix-config"'` with an explicit
   flake path.
+
+## Steam Deck setup
+
+SteamOS keeps `/usr` read-only, and full Determinate Nix fails there because it
+writes `/usr/local/bin/determinate-nixd`. Use Lix, which stores everything under
+`/home` and `/etc`:
+
+```sh
+curl --proto '=https' --tlsv1.2 -sSf -L https://install.lix.systems/lix | sh -s -- install steam-deck
+```
+
+If an earlier install failed, first clear the mount it leaves on a deleted
+directory (`findmnt /nix` shows `//deleted`):
+
+```sh
+sudo systemctl stop nix.mount
+sudo mkdir -p /home/.steamos/offload/nix
+```
+
+In a new terminal, clone this repo to `~/dev/nix-config` and switch:
+
+```sh
+nix run home-manager/master -- switch -b backup --flake ~/dev/nix-config/.#deck@steamdeck
+```
+
+SteamOS updates keep this setup: everything is in `/home`, and the few files Nix
+needs in `/etc` are on SteamOS's keep list. Ghostty comes from nixpkgs here.
+
+Then add this line at the bottom of `~/.bashrc` (bash stays the login shell), and
+log out and back in so Plasma finds the new apps:
+
+```sh
+. "$HOME/.config/hm/bashrc.sh"
+```
 
 ## Everyday commands
 
