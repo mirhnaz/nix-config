@@ -61,6 +61,8 @@ These use the system clipboard. `d` and `x` replace what was last copied.
 | Close | `SPC w d` |
 | Move between | `SPC w h/j/k/l` |
 | Balance sizes | `SPC w =` |
+| Switch between side by side and top/bottom | `C-x w t` |
+| Swap with the next window | `SPC w x` |
 | Undo the last layout change | `SPC w u` |
 
 ## Files and buffers
@@ -84,7 +86,7 @@ These use the system clipboard. `d` and `x` replace what was last copied.
 
 | Want | Key |
 |---|---|
-| Search commands and see their key | `SPC :` |
+| Search commands and see their `SPC`, Vim and Emacs keys | `SPC :` |
 | Browse a menu | `SPC`, then pause |
 | Search all key bindings | `SPC h b b` |
 | See every key for a command | `SPC h f` |

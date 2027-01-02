@@ -1,11 +1,21 @@
 ;;; config.el -*- lexical-binding: t; -*-
 
-;; Same palette as Ghostty and kitty on macOS ("Doom One").
-(setq doom-theme 'doom-one)
+;; On Omarchy, the current Omarchy theme's colours (themes/omarchy-theme.el).
+;; Elsewhere the same palette as Ghostty and kitty ("Doom One").
+(let ((dir "/usr/share/omarchy/bin"))
+  (when (file-directory-p dir)
+    (add-to-list 'exec-path dir t)))    ; missing when started over SSH
+(setq doom-theme (if (executable-find "omarchy") 'omarchy 'doom-one))
 
-;; Same font and sizes as the terminals on each machine.
+;; Same font as the terminals; sized like Ghostty on macOS and Rex on Linux.
 (setq doom-font (font-spec :family "BlexMono Nerd Font"
-                           :size (if (featurep :system 'macos) 13.0 12.0)))
+                           :size (if (featurep :system 'macos) 13.0 11.0)))
+
+;; Also for text that is proportional by default, like the Markdown preview, which
+;; would otherwise fall back to a system sans-serif and be slightly larger.
+(setq doom-variable-pitch-font doom-font
+      doom-serif-font doom-font)
+(custom-set-faces! '(variable-pitch-text :height 1.0))
 
 (when (featurep :system 'macos)
   ;; Opened from Spotlight or the Dock, Emacs doesn't get the shell's PATH.
@@ -43,39 +53,87 @@
 ;; Frames come and go with emacsclient; don't ask before closing one.
 (setq confirm-kill-emacs nil)
 
-;; `SPC :` shows one key per command; make it the `SPC` one when there is one
-;; (stock picks `C-x 0` over `SPC w d`). Emacs commands whose `SPC` key runs an
-;; equivalent command show that key.
+;; `SPC :` shows every style of key a command has, e.g. (SPC w d, C-x 0): the
+;; `SPC` key, a plain Vim key and an Emacs key, the simplest of each. Stock shows
+;; one key only. Commands that do the same thing share their keys.
 (defvar +mir-equivalent-commands
-  '((split-window-right . evil-window-vsplit)
-    (split-window-horizontally . evil-window-vsplit)
-    (split-window-below . evil-window-split)
-    (split-window-vertically . evil-window-split)
-    (save-buffer . basic-save-buffer)))
+  '(;; Windows
+    (split-window-right evil-window-vsplit)
+    (split-window-below evil-window-split)
+    (other-window evil-window-next)
+    (enlarge-window evil-window-increase-height)
+    (shrink-window evil-window-decrease-height)
+    (enlarge-window-horizontally evil-window-increase-width)
+    (shrink-window-horizontally evil-window-decrease-width)
+    ;; Files and undo
+    (save-buffer basic-save-buffer)
+    (undo evil-undo)
+    (undo-redo evil-redo)
+    ;; Copy, cut, paste (Emacs' "yank" is paste, Vim's is copy)
+    (kill-ring-save evil-yank)
+    (kill-region evil-delete)
+    (kill-line evil-delete-line)
+    (yank evil-paste-after)
+    ;; Moving and searching
+    (move-beginning-of-line evil-beginning-of-line)
+    (back-to-indentation evil-first-non-blank)
+    (move-end-of-line evil-end-of-line)
+    (forward-word evil-forward-word-begin)
+    (backward-word evil-backward-word-begin)
+    (beginning-of-buffer evil-goto-first-line)
+    (end-of-buffer evil-goto-line)
+    (scroll-up-command evil-scroll-page-down)
+    (scroll-down-command evil-scroll-page-up))
+  "Groups of commands that do the same thing; aliases are found automatically.")
 
-(defun +mir-leader-key (command)
-  "Return the simplest `SPC' key for COMMAND as a string, or nil."
-  (let ((regexp (concat "\\`\\(?:<normal-state> \\)?\\("
-                        (regexp-quote doom-leader-key) " .+\\)"))
-        best best-rank)
-    (dolist (key (where-is-internal
-                  (alist-get command +mir-equivalent-commands command))
-                 best)
-      (let ((desc (key-description key)))
-        (when (string-match regexp desc)
-          (let* ((desc (match-string 1 desc))
-                 ;; Short keys first, ones with Ctrl/Alt/Shift modifiers last.
-                 (rank (+ (length desc)
-                          (if (string-match-p "[CMS]-" desc) 100 0))))
-            (when (or (null best) (< rank best-rank))
-              (setq best desc best-rank rank))))))))
+(defun +mir-command-keys (command)
+  "Return the simplest `SPC', Vim and Emacs keys for COMMAND, as strings."
+  (let ((leader (concat doom-leader-key " "))
+        (alt-leader (concat doom-leader-alt-key " "))
+        (commands (list command))
+        keys best)
+    ;; An alias also gets the keys of the command it stands for.
+    (while (and (symbol-function command) (symbolp (symbol-function command)))
+      (push (setq command (symbol-function command)) commands))
+    (setq commands (append commands
+                           (cl-find-if (lambda (group) (memq command group))
+                                       +mir-equivalent-commands)))
+    ;; Emacs' own picks first, so they win ties. Without any there are no keys.
+    (when (setq keys (delq nil (mapcar (lambda (command)
+                                         (where-is-internal command nil t))
+                                       commands)))
+      (setq keys (append keys (mapcan #'where-is-internal commands))))
+    (dolist (key keys)
+      (let* ((desc (string-remove-prefix "<normal-state> " (key-description key)))
+             (desc (replace-regexp-in-string "\\`<\\([CMSs]-.\\)>" "\\1" desc))
+             (style (cond ((string-prefix-p leader desc) 'leader)
+                          ;; Other Evil states, menus, mouse, and repeats:
+                          ;; `ESC x' is `M-x', `C-w' is the `SPC w' menu.
+                          ((or (string-match-p "\\`\\(?:<\\|ESC \\|C-w .\\)\\|mouse\\|wheel" desc)
+                               (string-prefix-p alt-leader desc))
+                           nil)
+                          ((string-match-p "\\`[ACHMSs]-." desc) 'emacs)
+                          (t 'vim)))
+             ;; Short keys first; awkward ones last.
+             (rank (+ (length desc)
+                      (if (string-match-p (if (eq style 'leader) "[CMS]-" "C-[_@?]")
+                                          desc)
+                          100 0))))
+        (when (and style
+                   (or (null (alist-get style best))
+                       (< rank (car (alist-get style best)))))
+          (setf (alist-get style best) (cons rank desc)))))
+    (delq nil (mapcar (lambda (style) (cdr (alist-get style best)))
+                      '(leader vim emacs)))))
 
 (after! marginalia
-  (define-advice marginalia-annotate-binding (:around (fn cand) +mir-prefer-leader)
+  (define-advice marginalia-annotate-binding (:around (fn cand) +mir-all-keys)
     (let* ((command (intern-soft cand))
-           (key (and (commandp command) (+mir-leader-key command))))
-      (if key
-          (concat " (" (propertize key 'face 'marginalia-key) ")")
+           (keys (and (commandp command) (+mir-command-keys command))))
+      (if keys
+          (concat " (" (mapconcat (lambda (key) (propertize key 'face 'marginalia-key))
+                                  keys ", ")
+                  ")")
         (funcall fn cand)))))
 
 ;; `SPC m p` previews Markdown in a split on the right, refreshed on save, and

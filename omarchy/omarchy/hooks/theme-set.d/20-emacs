@@ -1,0 +1,6 @@
+#!/bin/bash
+# Recolour a running Emacs when the Omarchy theme changes (doom/themes/omarchy-theme.el).
+# Does nothing when Emacs isn't running or uses another theme.
+PATH="$PATH:$HOME/.nix-profile/bin"
+timeout 10 emacsclient --alternate-editor=false --eval \
+  "(when (memq 'omarchy custom-enabled-themes) (load-theme 'omarchy t))" >/dev/null 2>&1 || true
