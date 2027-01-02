@@ -230,6 +230,15 @@ sudo systemctl stop nix.mount
 sudo mkdir -p /home/.steamos/offload/nix
 ```
 
+Rex Rune is prebuilt in its own binary cache; without it the Deck compiles it.
+Put this in `/etc/nix/nix.custom.conf` (each setting on one line, or Nix stops
+working), then run `sudo systemctl restart nix-daemon`:
+
+```text
+extra-substituters = https://rex-rune.cachix.org
+extra-trusted-public-keys = rex-rune.cachix.org-1:a4YAUumUdnqntmKL5x1x7tg5v6JQ7Th2S8oBIZlO71E=
+```
+
 In a new terminal, clone this repo to `~/dev/nix-config` and switch:
 
 ```sh
@@ -245,6 +254,12 @@ log out and back in so Plasma finds the new apps:
 ```sh
 . "$HOME/.config/hm/bashrc.sh"
 ```
+
+**Rex** (`home-manager/rex-steamdeck.nix`): the server runs as the user service
+`rex`, and Rex Rune is the client. From another machine, add the host
+`ssh://deck@steamdeck`. A switch never restarts the server, because that ends its
+sessions; after an update run `systemctl --user restart rex`. `nix flake update`
+updates the server, but Rex Rune is pinned: bump its tag in `flake.nix`.
 
 ## Everyday commands
 

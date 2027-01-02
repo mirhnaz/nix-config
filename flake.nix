@@ -12,6 +12,15 @@
       url = "github:nix-community/home-manager";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    # Steam Deck only (home-manager/rex-steamdeck.nix). Rex server: prebuilt.
+    rex = {
+      url = "https://pkgs.superlogical.com/rex/nix/stable.tar.gz";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    # Rex Rune client. Pinned to a release, and keeps its own nixpkgs, because
+    # only that combination is prebuilt in its binary cache (see README).
+    rex-rune.url = "github:shuv1337/rex-rune/v0.25.1";
   };
 
   outputs =

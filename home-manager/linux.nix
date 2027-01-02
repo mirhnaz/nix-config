@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ lib, pkgs, ... }:
 
 # Shared by the Linux hosts (Omarchy, Steam Deck), where Home Manager runs
 # standalone on top of an Arch-based distro. Things every host wants, macOS
@@ -11,7 +11,8 @@
   # Deck): otherwise every `nh home switch` runs Nixpkgs' sd-switch / systemctl
   # --user daemon-reload against the host's systemd. Run
   # `nh clean user --keep 5 --keep-since 14d` manually on these hosts instead.
-  systemd.user.enable = false;
+  # The Deck turns it back on for the Rex server.
+  systemd.user.enable = lib.mkDefault false;
 
   # git over https to GitHub uses gh's existing login. The cos repos on Omarchy
   # are https clones of private repos, so plain `git fetch` needs it.

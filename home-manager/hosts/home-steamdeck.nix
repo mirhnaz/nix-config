@@ -11,6 +11,7 @@
   imports = [
     ../linux.nix
     ../ghostty.nix # same settings as macOS; the app comes from nixpkgs
+    ../rex-steamdeck.nix # Rex server and Rex Rune client
   ];
 
   home.username = "deck";
@@ -19,6 +20,10 @@
   # Bash stays the login shell (SteamOS's session scripts expect it); only Ghostty
   # opens fish.
   programs.ghostty.settings.command = lib.getExe config.programs.fish.package;
+
+  # Needed for the Rex server's user service. Home Manager only touches its own
+  # units, not SteamOS's.
+  systemd.user.enable = true;
 
   # Hostname colour in the SSH prompt marker (see common.nix).
   programs.starship.settings.hostname.style = "blue bold";
