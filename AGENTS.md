@@ -4,16 +4,16 @@ This file provides guidance to coding agents working with code in this repositor
 
 ## Repository purpose
 
-A personal Nix flake managing user (Home Manager) configuration on macOS (aarch64-darwin) and Omarchy (Arch + Hyprland, x86_64-linux). There is no application code here; every change is configuration that gets evaluated by Nix and activated on a host.
+A personal Nix flake managing user (Home Manager) configuration on macOS (aarch64-darwin), Omarchy (Arch + Hyprland, x86_64-linux) and a Steam Deck (SteamOS, x86_64-linux). There is no application code here; every change is configuration that gets evaluated by Nix and activated on a host.
 
-**Current deployments (as of 2026-09): macOS and Omarchy — both standalone Home Manager.** There are no NixOS configurations (the NixOS, Pop!_OS and older MBP hosts were removed 2026-09; recover them from git history if needed). Test changes on the live hosts.
+**Current deployments (as of 2027-01): macOS, Omarchy and the Steam Deck — all standalone Home Manager.** There are no NixOS configurations (the NixOS, Pop!_OS and older MBP hosts were removed 2026-09; recover them from git history if needed). Test changes on the live hosts.
 
 ## Apply / rebuild commands
 
 The repo lives at `~/dev/nix-config`. The `nh` helper is installed via Home Manager (see `home-manager/common.nix`) and is the preferred entrypoint:
 
 ```sh
-# Home Manager (auto-detects from $USER@$(hostname) on both hosts)
+# Home Manager (auto-detects from $USER@$(hostname) on every host)
 nh home switch --ask
 
 # Update inputs (run from repo root)
@@ -23,18 +23,36 @@ nix flake update
 nh clean user
 ```
 
-### Always sync and activate both hosts after changes
+### Always sync and activate all three hosts after changes
 
-Whenever changes are made in `~/dev/nix-config`, **always** complete the full rollout across both systems (after getting user confirmation per global preferences):
+Changes can be made on any of the three machines. Whenever `~/dev/nix-config` changes, **always** complete the full rollout across all of them (after getting user confirmation per global preferences):
 
-1. **Validate:** `nix fmt -- --ci` and `nix eval` both `homeConfigurations` (`activationPackage.drvPath`).
+1. **Validate:** `nix fmt -- --ci` and `nix eval` all three `homeConfigurations` (`activationPackage.drvPath`).
 2. **Commit and push** to `origin/main`.
-3. **Activate on macOS:** `nh home switch ~/dev/nix-config`.
-4. **Sync and activate on Omarchy** over SSH:
+3. **Activate on the machine you are on:** `nh home switch ~/dev/nix-config`.
+4. **Pull and activate on the other two** over SSH:
+
+   | Host | SSH address |
+   |---|---|
+   | macOS | `nazishhussainmir@kfin-mbp-mac` |
+   | Omarchy | `mir@mir-omarchy-pc` |
+   | Steam Deck | `deck@steamdeck` |
+
    ```sh
-   ssh -o ConnectTimeout=5 mir@mir-omarchy-pc 'bash -lc "cd ~/dev/nix-config && git pull --ff-only && nh home switch ~/dev/nix-config"'
+   ssh -o ConnectTimeout=5 <address> 'bash -s' <<'EOS'
+   export PATH="$HOME/.nix-profile/bin:/nix/var/nix/profiles/default/bin:$PATH"
+   cd ~/dev/nix-config && git pull --ff-only && nh home switch ~/dev/nix-config
+   EOS
    ```
-   (If the Omarchy PC is asleep/offline, report it clearly so it can be synced when awake.)
+5. **Verify:** `git rev-parse --short HEAD` matches on all three and `git status --short` is empty.
+
+Things to know:
+
+- Always send commands through `bash -s` as above: the Mac's login shell is fish, which rejects bash syntax.
+- The Deck uses Tailscale SSH in `check` mode, so logging in to it may print a `login.tailscale.com` link and wait. Show the user the link and ask them to approve it; don't treat it as a hang.
+- If a host has uncommitted changes or can't fast-forward, stop and ask. Never discard them.
+- If a host is asleep or offline, finish the others and say clearly which one still needs syncing.
+- Changes to docs only (`README.md`, `AGENTS.md`) need the pull but no switch.
 
 When `nh` is unavailable (fresh install, before first switch), fall back to:
 
@@ -105,17 +123,17 @@ GUI Emacs from nixpkgs on every host (`emacs` on macOS, `emacs-pgtk` on Omarchy)
 - `moonlight-patched <install|uninstall|status>` — Omarchy: builds Moonlight with `omarchy/moonlight/*.patch` (honours the Mac's limited-range video and presents SDR as sRGB; stock 6.2.0 looks washed out on Hyprland) into `~/.local/lib/moonlight-patched` and overrides the app-menu entry. No sudo; the packaged `moonlight-qt` stays as dependency source and fallback. Bump `TAG` with new Moonlight releases, and drop all of this once upstream fixes it. Keep it out of HM activation.
 - `omarchy-family-setup` — explicit sudo installer for `omarchy/system/family-switch/`: on-demand authenticated tty3 login for ayaan, the shared switching helper, and both users' bar widgets (installed from `omarchy/omarchy/plugins/mir.switch-user`). Keep it out of HM activation. It does not restart SDDM or log anyone out.
 
-## Foreign-distro host (Omarchy)
+## Foreign-distro hosts (Omarchy, Steam Deck)
 
 Home Manager runs standalone on top of a non-NixOS distro here. Rules that keep them conflict-free:
 
 - **Omarchy is Arch + Hyprland and heavily bash-based.** Its UI and theme/update system own and rewrite its dotfiles: `~/.bashrc`, `~/.config/hypr/`, `~/.config/omarchy/`, `~/.config/ghostty/`, `~/.config/kitty/`, `~/.config/foot/`, `~/.config/alacritty/`, `~/.config/btop/`. Home Manager must **never** manage those files — HM's read-only store symlinks break Omarchy's theme/font/text-size settings. Hence Ghostty, Kitty, and btop are imported only by the hosts that want them, never by `common.nix` or `linux.nix`. `~/.config/starship.toml` is the exception and **is** HM-owned: the shared starship settings in `common.nix` mirror Omarchy's shipped `/usr/share/omarchy/config/starship.toml` and use named ANSI colours, and Omarchy themes only repaint the terminal palette (no theme touches `starship.toml`), so theming keeps working. `home-omarchy.nix`'s fish greeting warns when Omarchy's shipped file changes (sha256 pinned there) so `common.nix` can be re-synced. On a fresh Omarchy install move Omarchy's copy aside (`mv ~/.config/starship.toml ~/.config/starship.toml.omarchy`) before the first switch. Fish is safe to manage (Omarchy doesn't touch `~/.config/fish`); git config is HM-owned (Omarchy's original was moved to `~/.config/git/config.backup` by the first `-b backup` switch).
 - **Don't switch Omarchy's login shell to fish** — Omarchy relies on bash. Fish is used as a working shell launched from bash instead.
-- **GUI apps come from the distro, not nix.** Nix-built GUI apps on a foreign distro hit OpenGL/driver issues (they'd need nixGL). Exceptions, at the user's request: Emacs (`emacs-pgtk`), which draws with Cairo and needs no nixGL, and Ghostty on the Steam Deck (wrapped in `ghostty.nix`).
+- **GUI apps come from the distro, not nix.** Nix-built GUI apps on a foreign distro hit OpenGL/driver issues (they'd need nixGL). The Deck uses Flatpak for these. Exceptions, at the user's request: Emacs (`emacs-pgtk`), which draws with Cairo and needs no nixGL, and Ghostty and Rex Rune on the Steam Deck (wrapped in `ghostty.nix` and `rex-steamdeck.nix`).
 - **SteamOS updates replace `/usr` and drop any `/etc` file not on a keep list** (`/usr/lib/rauc/atomic-update-keep.conf`, `/etc/atomic-update.conf.d/*.conf`). On the Deck, keep everything in the Nix store or `$HOME`; don't use pacman or `targets.genericLinux.gpu` (it writes `/etc/tmpfiles.d`).
 - **Shell bootstrap on Omarchy:** HM reaches bash via exactly one line at the *bottom* of `~/.bashrc`: `. "$HOME/.config/hm/bashrc.sh"`. That HM-generated file (from `aliases.nix`) sources `hm-session-vars.sh` (`NH_FLAKE`, `NIX_HOME`, PATH), then `~/.config/hm/aliases.sh`, then `~/.config/hm/atuin.sh` (written by `common.nix`; atuin's bash hooks — it deliberately does *not* source nixpkgs' bash-preexec 0.6.0, which drops the first command of every session when PROMPT_COMMAND is an array as on Arch; atuin's embedded hooks are used instead). The SSH host marker needs no bash hook: starship's left `format` in `common.nix` leads with `⇄ <hostname>` over SSH in bash and fish alike, coloured per host via `programs.starship.settings.hostname.style` in the host files. It runs after Omarchy's own `default/bash/rc`, so our aliases override Omarchy's on clashes (`c` = clear, not opencode) — intentional. Caveat: the Arch/Omarchy `.bashrc` returns early for non-interactive shells, so `ssh host 'cmd'` won't see these vars or aliases. A login shell (`ssh host 'bash -lc "…"'`) gets `nh` on PATH via `/etc/profile.d/nix.sh` but still no `NH_FLAKE` (`.bash_profile` only sources `.bashrc`, which returns first), so pass the flake explicitly: `nh home switch ~/dev/nix-config`. Interactive sessions have everything.
-- **First activation on a fresh foreign-distro machine:** install Nix (Determinate installer), clone this repo to `~/dev/nix-config`, then `nix run home-manager/master -- switch -b backup --flake ~/dev/nix-config/.#mir@<host>`. From then on plain `nh home switch --ask` works.
-- The Omarchy PC (`mir@mir-omarchy-pc`) accepts key-based SSH from the macOS machine for remote edits when asked.
+- **First activation on a fresh foreign-distro machine:** install Nix (Determinate installer; on SteamOS use Lix, see README "Steam Deck setup", because Determinate writes to the read-only `/usr`), clone this repo to `~/dev/nix-config`, then `nix run home-manager/master -- switch -b backup --flake ~/dev/nix-config/.#<user>@<host>`. From then on plain `nh home switch --ask` works.
+- All three machines can SSH to each other over Tailscale for remote edits when asked (addresses in the rollout section). The Mac and Omarchy use SSH keys; the Deck uses Tailscale SSH. The tailnet policy allows the Deck only port 22 and game streaming on the other two.
 - **Omarchy extras kept in `omarchy/`:** `omarchy/system/family-switch/` (installed via `bin/omarchy-family-setup`), custom bar plugins `omarchy/omarchy/plugins/{mir.switch-user,mir.protonvpn}`, and snapshot copies of the user's `~/.config` overrides listed in `omarchy/snapshot.list` (Hyprland `.lua` files incl. the MX Master thumb-wheel volume binds in `bindings.lua`, `shell.json`, menu extension, hooks, Chrome flags incl. the NVIDIA/Wayland Netflix fix). The live files stay in `~/.config`, owned and edited by Omarchy's UI; the repo copies are only refreshed by `bin/omarchy-snapshot` and put back by `bin/omarchy-restore`. Don't edit the copies expecting them to apply.
 
 ## Conventions worth knowing
